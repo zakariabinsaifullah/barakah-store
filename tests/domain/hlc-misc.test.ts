@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { compareHlc, formatHlc, Hlc, parseHlc } from '@/domain/hlc';
+import { newId } from '@/domain/ids';
+import { formatQty, toBaseUnits } from '@/domain/qty';
+import { soundKeys, soundPattern, soundText } from '@/domain/phonetic';
+import { buildSearchText, likePattern, normaliseSearch } from '@/domain/search';
+import { parseDisplaySettings } from '@/config/settings';
+import bn from '@/i18n/bn.json';
+import en from '@/i18n/en.json';
+
+describe('hlc', () => {
+  it('formats sortable stamps', () => {
+    const a = formatHlc(1795000000000, 0, 'dev-a');
+    expect(a).toBe('1795000000000:0000:dev-a');
+    expect(parseHlc(a)).toEqual({ pt: 1795000000000, counter: 0, deviceId: 'dev-a' });
+    expect(compareHlc(formatHlc(5, 35, 'a'), formatHlc(5, 36, 'a'))).toBe(-1); // 000z < 0010
+    expect(compareHlc(formatHlc(999, 9, 'z'), formatHlc(1000, 0, 'a'))).toBe(-1);
+    expect(() => parseHlc('nonsense')).toThrow();
+  });
+
+  it('always moves forward, even when the PC clock stands still or goes back', () => {
+    let wall = 1795000000000;
+    const clock = new Hlc('dev-a', null, () => wall);
+    const s1 = clock.now();
+    const s2 = clock.now();
+    wall -= 60_000; // clock set back one minute
+    const s3 = clock.now();
+    wall += 120_000;
+    const s4 = clock.now();
+    expect([s1, s2, s3, s4]).toEqual([...[s1, s2, s3, s4]].sort());
+    expect(new Set([s1, s2, s3, s4]).size).toBe(4);
+    expect(parseHlc(s4)).toMatchObject({ pt: 1795000060000, counter: 0 });
+  });
+
+  it('jumps ahead after seeing a newer stamp from another device', () => {
+    const wall = 1795000000000;
+    const clock = new Hlc('dev-a', null, () => wall);
+    const remote = formatHlc(wall + 5000, 7, 'dev-b');
+    clock.receive(remote);
+    const next = clock.now();
+    expect(compareHlc(next, remote)).toBe(1);
+    clock.receive(formatHlc(wall - 5000, 0, 'dev-b')); // older: ignored
+    expect(compareHlc(clock.now(), next)).toBe(1);
+  });
+
+  it('continues from the saved stamp after a restart', () => {
+    const first = new Hlc('dev-a', null, () => 2000000000000);
+    const last = first.now();
+    const restarted = new Hlc('dev-a', last, () => 1000000000000); // clock now wrong
+    expect(compareHlc(restarted.now(), last)).toBe(1);
+  });
+
+  it('rolls the counter over into the time part', () => {
+    const clock = new Hlc('d', formatHlc(1000000000000, 36 ** 4 - 1, 'd'), () => 0);
+    expect(clock.now()).toBe(formatHlc(1000000000001, 0, 'd'));
+  });
+});
+
+describe('ids', () => {
+  it('makes time-ordered UUID v7', () => {
+    const a = newId();
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const ids = Array.from({ length: 200 }, () => newId());
+    expect(new Set(ids).size).toBe(200);
+    expect([...ids].sort()).toEqual(ids);
+  });
+});
+
+describe('formatQty', () => {
+  const strip = { unitsPerPack: 10, baseLabel: 'পিস', packLabel: 'পাতা' };
+  it('shows packs and loose pieces', () => {
+    expect(formatQty(53, strip)).toBe('৫ পাতা ৩ পিস');
+    expect(formatQty(50, strip)).toBe('৫ পাতা');
+    expect(formatQty(3, strip)).toBe('৩ পিস');
+    expect(formatQty(0, strip)).toBe('০ পিস');
+    expect(formatQty(-13, strip)).toBe('-১ পাতা ৩ পিস');
+    expect(formatQty(53, strip, 'en')).toBe('5 পাতা 3 পিস');
+  });
+  it('shows plain units when there is no pack', () => {
+    expect(formatQty(12, { unitsPerPack: 1, baseLabel: 'পিস' })).toBe('১২ পিস');
+    expect(formatQty(3, { unitsPerPack: 1, baseLabel: 'বোতল', packLabel: null })).toBe('৩ বোতল');
+    expect(() => formatQty(1.5, strip)).toThrow();
+  });
+  it('converts packs to base units', () => {
+    expect(toBaseUnits(5, 3, 10)).toBe(53);
+  });
+});
+
+describe('search', () => {
+  it('normalises text for searching', () => {
+    expect(normaliseSearch('  Napa   ৫০০ MG ')).toBe('napa 500 mg');
+    expect(buildSearchText('Napa', 'নাপা', null, '', '500 mg')).toBe('napa নাপা 500 mg');
+    expect(likePattern('50%_')).toBe('%50\\%\\_%');
+  });
+});
+
+describe('search by sound', () => {
+  it('gives Bangla and English spellings the same key', () => {
+    const pairs: [string, string][] = [
+      ['Napa', 'নাপা'],
+      ['Paracetamol', 'প্যারাসিটামল'],
+      ['Azicin', 'আজিসিন'],
+      ['Seclo', 'সেকলো'],
+      ['Cerelac', 'সেরেলাক'],
+      ['Square', 'স্কয়ার'],
+      ['Beximco', 'বেক্সিমকো'],
+      ['Incepta', 'ইনসেপ্টা'],
+      ['Hasan Sarkar', 'হাসান সরকার'],
+      ['Rahim Uddin', 'রহিম উদ্দিন'],
+      ['Mohammad Rasel', 'মোহাম্মদ রাসেল'],
+      ['Rokeya', 'রোকেয়া'],
+      ['Anwar', 'আনোয়ার'],
+      ['Swapan', 'স্বপন'],
+    ];
+    for (const [en, bn] of pairs) expect(soundKeys(bn), `${en} / ${bn}`).toEqual(soundKeys(en));
+    expect(soundKeys('Napa')).not.toEqual(soundKeys('Nipro'));
+  });
+  it('matches from the start of a word and ignores terms that are too short', () => {
+    expect(soundText('হাসান সরকার')).toBe(' hsn srkr');
+    expect(soundPattern('sarkar')).toBe('% srkr%');
+    expect(soundPattern('হাসান সর')).toBe('% hsn sr%');
+    expect(soundPattern('না')).toBeNull();
+  });
+});
+
+describe('settings and translations', () => {
+  it('falls back to the decided defaults', () => {
+    expect(parseDisplaySettings({})).toEqual({
+      language: 'bn',
+      font: 'noto-serif',
+      fontSize: 15,
+      digits: 'bn',
+      theme: 'light',
+      hijriOffset: 0,
+    });
+    expect(
+      parseDisplaySettings({
+        language: 'en',
+        font: 'system',
+        font_size: '20',
+        digits: 'en',
+        theme: 'dark',
+      }),
+    ).toEqual({
+      language: 'en',
+      font: 'system',
+      fontSize: 20,
+      digits: 'en',
+      theme: 'dark',
+      hijriOffset: 0,
+    });
+    expect(parseDisplaySettings({ language: 'fr', font_size: '17' }).fontSize).toBe(15);
+  });
+
+  it('has exactly the same keys in Bangla and English', () => {
+    const keys = (o: object, prefix = ''): string[] =>
+      Object.entries(o).flatMap(([k, v]) =>
+        typeof v === 'object' && v !== null ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`],
+      );
+    expect(keys(bn).sort()).toEqual(keys(en).sort());
+    const empty = [...keys(bn), ...keys(en)].length === 0;
+    expect(empty).toBe(false);
+  });
+});

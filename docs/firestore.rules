@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(shopUid) {
+      return request.auth != null && request.auth.uid == shopUid;
+    }
+    match /shops/{shopUid} {
+      allow read, write: if isOwner(shopUid);
+
+      match /records/{recId} {
+        allow read: if isOwner(shopUid);
+        allow create: if isOwner(shopUid)
+          && request.resource.data.keys().hasAll(['t','id','d','hlc','dev','del','sts'])
+          && request.resource.data.sts == request.time;
+        // A row can only be replaced by a newer version of itself (last writer wins).
+        allow update: if isOwner(shopUid)
+          && request.resource.data.hlc > resource.data.hlc
+          && request.resource.data.sts == request.time;
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

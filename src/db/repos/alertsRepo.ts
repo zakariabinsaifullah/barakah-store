@@ -1,0 +1,172 @@
+/** Reads the facts behind "আজকের সতর্কতা" and today's numbers. Local-only dismissals live here too. */
+import type { Db } from '@/db/client';
+import {
+  type AlertFacts,
+  EXPIRY_SOON_DAYS,
+  type ExpiringBatch,
+  type LicenseFact,
+  type LimitFact,
+  type PromiseFact,
+  type StockLevel,
+} from '@/domain/alerts';
+import { addDays, type Ymd } from '@/domain/dates';
+import { parseVisitDays } from './companiesRepo';
+import { getAllSettings } from './settingsRepo';
+import { getSyncState } from './syncRepo';
+
+const PRODUCT_COLS =
+  'p.id AS product_id, p.kind, p.name, p.strength, p.units_per_pack, p.base_unit, p.pack_unit';
+
+export async function loadAlertFacts(
+  db: Db,
+  today: Ymd,
+  backupStale: boolean,
+): Promise<AlertFacts> {
+  const batches = await db.query<ExpiringBatch>(
+    `SELECT s.batch_id, s.batch_no, s.expiry_date, s.qty, ${PRODUCT_COLS}
+     FROM v_batch_stock s JOIN products p ON p.id = s.product_id
+     WHERE p.deleted = 0 AND p.is_active = 1 AND s.qty > 0
+       AND s.expiry_date IS NOT NULL AND s.expiry_date <= ?
+     ORDER BY s.expiry_date, p.name COLLATE NOCASE`,
+    [addDays(today, EXPIRY_SOON_DAYS)],
+  );
+  const stock = await db.query<StockLevel>(
+    `SELECT ${PRODUCT_COLS}, p.reorder_level, COALESCE(s.qty, 0) AS qty
+     FROM products p LEFT JOIN v_product_stock s ON s.product_id = p.id
+     WHERE p.deleted = 0 AND p.is_active = 1 AND p.reorder_level > 0
+       AND COALESCE(s.qty, 0) <= p.reorder_level
+     ORDER BY COALESCE(s.qty, 0), p.name COLLATE NOCASE`,
+  );
+  const promises = await db.query<PromiseFact>(
+    `SELECT d.id AS promise_id, d.customer_id, c.name, c.phone, c.village,
+            d.promised_date, d.status, d.amount, COALESCE(b.balance, 0) AS balance
+     FROM due_promises d
+     JOIN customers c ON c.id = d.customer_id AND c.deleted = 0 AND c.is_active = 1
+     LEFT JOIN v_customer_balance b ON b.customer_id = c.id
+     WHERE d.deleted = 0 AND COALESCE(b.balance, 0) > 0
+       AND ((d.status = 'pending' AND d.promised_date <= ?)
+         OR (d.status = 'missed' AND d.promised_date >= ?))`,
+    [today, addDays(today, -60)],
+  );
+  const overLimit = await db.query<LimitFact>(
+    `SELECT c.id AS customer_id, c.name, c.phone, b.balance, c.credit_limit
+     FROM customers c JOIN v_customer_balance b ON b.customer_id = c.id
+     WHERE c.is_active = 1 AND c.credit_limit IS NOT NULL AND b.balance > c.credit_limit
+     ORDER BY b.balance DESC`,
+  );
+  const srs = await db.query<{
+    sr_id: string;
+    company_id: string;
+    name: string;
+    phone: string | null;
+    company_name: string;
+    visit_days: string;
+  }>(
+    `SELECT s.id AS sr_id, s.company_id, s.name, s.phone, c.name AS company_name, s.visit_days
+     FROM srs s JOIN companies c ON c.id = s.company_id AND c.deleted = 0 AND c.is_active = 1
+     WHERE s.deleted = 0 AND s.is_active = 1 AND s.visit_days <> '[]'
+     ORDER BY c.name COLLATE NOCASE`,
+  );
+  const licenses = await db.query<LicenseFact>(
+    'SELECT id, name, number, expiry_date, remind_days_before FROM licenses WHERE deleted = 0',
+  );
+  const settings = await getAllSettings(db);
+  const syncState = await getSyncState(db);
+  const syncOn = settings.sync_enabled === '1' && !!settings.firebase_config;
+  const lastSync = settings.last_sync_at ? Date.parse(settings.last_sync_at) : 0;
+  return {
+    batches,
+    stock,
+    promises,
+    overLimit,
+    licenses,
+    clockWrong: syncOn && Math.abs(Number(syncState.clock_skew_ms) || 0) > 5 * 60_000,
+    syncStale: syncOn && Date.now() - lastSync > 24 * 3_600_000,
+    srs: srs.map((s) => ({ ...s, visit_days: parseVisitDays(s.visit_days) })),
+    backupStale,
+  };
+}
+
+// ───────── "আজকের জন্য লুকান" ─────────
+
+/** Keys hidden for today. */
+export async function listDismissed(db: Db, today: Ymd): Promise<Set<string>> {
+  const rows = await db.query<{ alert_key: string }>(
+    'SELECT alert_key FROM dismissed_alerts WHERE until_date >= ?',
+    [today],
+  );
+  return new Set(rows.map((r) => r.alert_key));
+}
+
+/** Hides one alert until tomorrow (and clears hides from earlier days). */
+export async function dismissAlert(db: Db, key: string, today: Ymd): Promise<void> {
+  await db.batch([
+    { sql: 'DELETE FROM dismissed_alerts WHERE until_date < ?', params: [today] },
+    {
+      sql:
+        'INSERT INTO dismissed_alerts(alert_key, until_date) VALUES (?, ?) ' +
+        'ON CONFLICT(alert_key) DO UPDATE SET until_date = excluded.until_date',
+      params: [key, today],
+    },
+  ]);
+}
+
+// ───────── today's numbers ─────────
+
+export interface TodayNumbers {
+  /** Completed sales today (paisa) and how many. */
+  sales: number;
+  saleCount: number;
+  /** Sales minus what the goods cost. */
+  profit: number;
+  /** Cash that came in: cash sales + dues paid in cash − cash refunds. */
+  cashIn: number;
+  /** New due given today. */
+  dueGiven: number;
+  /** Dues collected today (any method). */
+  dueCollected: number;
+  /** Shop expenses typed into the cash book today. */
+  expenses: number;
+}
+
+export async function getTodayNumbers(db: Db, today: Ymd): Promise<TodayNumbers> {
+  const from = `${today}T00:00:00.000+06:00`;
+  const to = `${today}T23:59:59.999+06:00`;
+  const one = async (sql: string) =>
+    (await db.query<Record<string, number | null>>(sql, [from, to]))[0] ?? {};
+
+  const sales = await one(
+    `SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS n, COALESCE(SUM(due), 0) AS due,
+            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN paid END), 0) AS cash
+     FROM sales WHERE deleted = 0 AND status = 'completed' AND sold_at BETWEEN ? AND ?`,
+  );
+  const cost = await one(
+    `SELECT COALESCE(SUM(i.cost_total), 0) AS cost
+     FROM sale_items i JOIN sales s ON s.id = i.sale_id
+     WHERE i.deleted = 0 AND s.deleted = 0 AND s.status = 'completed' AND s.sold_at BETWEEN ? AND ?`,
+  );
+  const paid = await one(
+    `SELECT COALESCE(-SUM(amount), 0) AS total,
+            COALESCE(-SUM(CASE WHEN method = 'cash' THEN amount END), 0) AS cash
+     FROM customer_ledger
+     WHERE deleted = 0 AND entry_type = 'payment' AND entry_at BETWEEN ? AND ?`,
+  );
+  const refunds = await one(
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM cash_entries
+     WHERE deleted = 0 AND entry_type = 'sale_refund' AND entry_at BETWEEN ? AND ?`,
+  );
+  const expenses = await one(
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM cash_entries
+     WHERE deleted = 0 AND entry_type = 'expense' AND entry_at BETWEEN ? AND ?`,
+  );
+  const n = (v: number | null | undefined) => v ?? 0;
+  return {
+    sales: n(sales.total),
+    saleCount: n(sales.n),
+    profit: n(sales.total) - n(cost.cost),
+    cashIn: n(sales.cash) + n(paid.cash) - n(refunds.total),
+    dueGiven: n(sales.due),
+    dueCollected: n(paid.total),
+    expenses: n(expenses.total),
+  };
+}

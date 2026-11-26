@@ -1,0 +1,12 @@
+/* Bangla fonts bundled with the app (OFL licence). Nothing is loaded from the internet. */
+@import '@fontsource/noto-sans-bengali/400.css';
+@import '@fontsource/noto-sans-bengali/500.css';
+@import '@fontsource/noto-sans-bengali/700.css';
+@import '@fontsource/hind-siliguri/400.css';
+@import '@fontsource/hind-siliguri/500.css';
+@import '@fontsource/hind-siliguri/700.css';
+@import '@fontsource/noto-serif-bengali/400.css';
+@import '@fontsource/noto-serif-bengali/500.css';
+@import '@fontsource/noto-serif-bengali/700.css';
+/* Arabic, for the Bismillah line at the top (OFL licence). */
+@import '@fontsource/amiri/arabic-400.css';
