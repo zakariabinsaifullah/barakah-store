@@ -287,6 +287,8 @@ Checked on this Mac (2026-11-26):
 - Universal build succeeds: app 17 MB, dmg 10 MB, arm64 + x86_64, signature valid, minimum macOS 10.15.
 - dmg verifies and mounts with the Applications shortcut; the app copied out of it, started with an empty home folder, created its database (migration 5, integrity ok) and opened the setup wizard with the bundled Bangla fonts.
 
+GitHub (2026-11-26): repo `zakariabinsaifullah/barakah-store` (public). CI passes. The first tag build failed on Windows (`npm ci` could not compile better-sqlite3); the release workflow now installs with `--ignore-scripts` and a manual run built all three. Draft release `v0.1.0` holds the dmg, AppImage, deb and the 289 MB Windows setup.exe (taken from that manual run).
+
 Not checked:
-- Windows and Linux installers (built only by GitHub Actions; the owner tests Windows by hand, including install with the internet off and that reinstall keeps the data).
+- Windows and Linux installers were built but never installed or run (built only by GitHub Actions; the owner tests Windows by hand, including install with the internet off and that reinstall keeps the data).
 - Opening the downloaded dmg on another Mac through Gatekeeper.
