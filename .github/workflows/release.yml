@@ -54,7 +54,9 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - run: npm ci
+      # No install scripts: the only one that matters compiles better-sqlite3, which is used by
+      # the tests alone and is not needed to build the app.
+      - run: npm ci --ignore-scripts
 
       # A tag build publishes to a draft release; a manual run only keeps the files as artifacts.
       - name: Build and attach to draft release
