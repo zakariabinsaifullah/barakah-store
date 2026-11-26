@@ -279,7 +279,7 @@ Built and covered by tests (92 Vitest tests pass); none of these were clicked th
 - [x] Windows installer bundles the offline WebView2 installer; installs per user (no admin).
 - [x] GitHub Actions: `ci.yml` (push/PR: typecheck, lint, tests, build, cargo check + test) and `release.yml` (tag `v*` or manual: all three OS, attached to a draft release).
 - [x] `npm run release -- patch|minor|major|x.y.z` (checks, version bump, commit, tag, push).
-- [ ] Optional `plugin-updater`: not added (only if the owner wants it).
+- [x] `plugin-updater` (owner asked for it, 0.2.0): checks the latest published GitHub release, top-bar button + settings card, asks first, backs up, installs, restarts. Signed with a key held in the repo secret `TAURI_SIGNING_PRIVATE_KEY` (copy at `~/.tauri/barakah-store.key` on the owner's Mac). Windows now ships two installers: small `setup.exe` (also the update file) and `offline-setup.exe` with WebView2 inside.
 - [x] `docs/INSTALL_BN.md` and `README.md`.
 - macOS is ad-hoc signed (`signingIdentity: "-"`) so Apple Silicon does not call it "damaged"; it is not notarised.
 

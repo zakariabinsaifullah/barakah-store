@@ -27,13 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "nsis",
-      "app",
-      "dmg",
-      "appimage",
-      "deb"
-    ],
+    "targets": ["nsis", "app", "dmg", "appimage", "deb"],
     "publisher": "Barakah Store",
     "copyright": "© 2026 Barakah Store",
     "category": "Business",
@@ -48,19 +42,29 @@
     ],
     "windows": {
       "webviewInstallMode": {
-        "type": "offlineInstaller"
+        "type": "embedBootstrapper"
       },
       "nsis": {
         "installMode": "currentUser",
-        "languages": [
-          "English"
-        ],
+        "languages": ["English"],
         "displayLanguageSelector": false
       }
     },
     "macOS": {
       "minimumSystemVersion": "10.15",
       "signingIdentity": "-"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDczMzY2ODEwQUE0MDJEQzYKUldUR0xVQ3FFR2cyYy85TVpoS2VtMzlFbFIrcDJYS2xPMGpTd0Z1cWlrUkh3QjVvd0pabmJiSGsK",
+      "endpoints": [
+        "https://github.com/zakariabinsaifullah/barakah-store/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

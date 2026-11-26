@@ -26,6 +26,7 @@ import { cn } from '@/lib/cn';
 import { BackupCard } from '../backup/BackupCard';
 import { PinCard } from '../lock/PinCard';
 import { SyncCard } from '../sync/SyncCard';
+import { UpdateCard } from '../update/UpdateCard';
 import { ImportCard } from '../import/ImportCard';
 import { LicensesCard } from './LicensesCard';
 import { NotifyCard } from './NotifyCard';
@@ -238,6 +239,7 @@ export function SettingsPage() {
       <LicensesCard />
       <ImportCard />
       <PinCard />
+      <UpdateCard />
 
       <Card title={t('settings.device')}>
         <dl className="grid grid-cols-[12rem_1fr] gap-y-2">

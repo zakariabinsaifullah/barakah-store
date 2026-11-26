@@ -19,7 +19,7 @@ Step-by-step guide in Bangla: [`docs/INSTALL_BN.md`](docs/INSTALL_BN.md).
 
 | OS | File | Minimum |
 |---|---|---|
-| Windows | `…_x64-setup.exe` (includes WebView2, installs offline) | Windows 10 64-bit |
+| Windows | `…_x64-offline-setup.exe` (WebView2 inside, installs with no internet) or the small `…_x64-setup.exe` | Windows 10 64-bit |
 | macOS | `…_universal.dmg` (Intel + Apple Silicon) | macOS 10.15 |
 | Linux | `.AppImage` or `.deb` | Ubuntu 22.04 |
 
@@ -52,6 +52,19 @@ This runs the checks, sets the version in `package.json` and `src-tauri/Cargo.to
 tags `v<version>` and pushes. The tag starts the **Release** workflow, which builds the Windows,
 macOS and Linux installers and attaches them to a **draft** GitHub release. Review the draft and
 press *Publish* to make it visible.
+
+### In-app updates
+
+Installed copies (0.2.0 and later) look at the **latest published** release when they have
+internet and offer the update in the top bar; nothing installs until the owner presses the
+button, and a backup is taken first. A draft release is invisible to them: **publishing** the
+draft is what ships an update.
+
+Update files are signed. The private key is the repository secret
+`TAURI_SIGNING_PRIVATE_KEY` (the owner keeps a copy outside the repo); the public key is in
+`src-tauri/tauri.conf.json`. If the key is lost, installed copies can no longer update
+themselves and need one manual reinstall. To build installers locally, set
+`TAURI_SIGNING_PRIVATE_KEY` to the key (or its path) first.
 
 To get test installers without making a release, run the **Release** workflow by hand from the
 Actions tab; the files are kept as workflow artifacts for 14 days.

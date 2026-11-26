@@ -58,21 +58,28 @@ jobs:
       # the tests alone and is not needed to build the app.
       - run: npm ci --ignore-scripts
 
+      # Update files are signed with the key in the repository secret TAURI_SIGNING_PRIVATE_KEY;
+      # the app only installs updates whose signature matches the public key built into it.
       # A tag build publishes to a draft release; a manual run only keeps the files as artifacts.
       - name: Build and attach to draft release
         if: startsWith(github.ref, 'refs/tags/')
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Barakah Store ${{ github.ref_name }}
           releaseBody: |
             ইনস্টল করার নিয়ম: docs/INSTALL_BN.md
 
-            - Windows 10/11: `Barakah.Store_*_x64-setup.exe` (ইন্টারনেট ছাড়াই ইনস্টল হয়)
+            - Windows 10/11, প্রথমবার ইনস্টল (ইন্টারনেট ছাড়া): `Barakah.Store_*_x64-offline-setup.exe`
+            - Windows, ছোট ফাইল (ইন্টারনেট লাগতে পারে): `Barakah.Store_*_x64-setup.exe`
             - macOS 10.15+: `Barakah.Store_*_universal.dmg`
             - Linux (Ubuntu 22.04+): `.AppImage` অথবা `.deb`
+
+            আগে থেকে ইনস্টল করা থাকলে অ্যাপের ভিতর থেকেই আপডেট করা যায় (সেটিংস → অ্যাপ আপডেট)।
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
@@ -80,8 +87,28 @@ jobs:
       - name: Build only
         if: "!startsWith(github.ref, 'refs/tags/')"
         uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         with:
           args: ${{ matrix.args }}
+
+      # Second Windows installer with WebView2 inside (about 290 MB), for a first install on a PC
+      # that has no internet. Updates use the small one above.
+      - name: Windows offline installer
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run tauri build -- --config src-tauri/tauri.offline.conf.json
+          version=$(node -p "require('./package.json').version")
+          cd src-tauri/target/release/bundle/nsis
+          mv "Barakah Store_${version}_x64-setup.exe" "Barakah.Store_${version}_x64-offline-setup.exe"
+          rm -f ./*.sig
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            gh release upload "$GITHUB_REF_NAME" "Barakah.Store_${version}_x64-offline-setup.exe" --clobber
+          fi
 
       - name: Keep the installers as artifacts
         uses: actions/upload-artifact@v4

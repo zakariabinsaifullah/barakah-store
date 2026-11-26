@@ -806,7 +806,7 @@ Each phase ends with: green tests, builds, `PROGRESS.md` updated, Bangla summary
 - [ ] App icon, name, version, `tauri.conf.json` bundle settings (Windows NSIS installer, macOS dmg (universal), Linux AppImage + deb).
 - [ ] Windows installer bundles the **offline WebView2 installer** (`bundle.windows.webviewInstallMode = { "type": "offlineInstaller" }`, about 130 MB larger) so it installs on a Windows 10 PC with no internet.
 - [ ] GitHub Actions workflow building all three on tag push and attaching to a GitHub Release (draft).
-- [ ] Optional: `plugin-updater` with GitHub Releases (only if owner wants).
+- [x] `plugin-updater` with GitHub Releases (owner asked for it in 0.2.0): ask-first, backup-first, signed updates; the only network call besides sync.
 - [ ] `docs/INSTALL_BN.md`: how to install on each OS, including the unsigned-app warnings (Windows SmartScreen → "More info → Run anyway"; macOS → right-click → Open / System Settings → Privacy & Security → Open Anyway) and minimum OS versions (Windows 10+, macOS 10.15+, Ubuntu 22.04+).
 - **Accept:** fresh install on each OS opens the setup wizard (on Windows 10 with the internet switched off); uninstall/reinstall keeps the data folder.
 

@@ -987,5 +987,27 @@
     "customers": "Customers",
     "companies": "Companies and SRs",
     "sales": "Sale memos"
+  },
+  "update": {
+    "card": "App update",
+    "help": "When there is internet the app looks for a newer version by itself. Nothing changes until you press the button.",
+    "current": "Installed version:",
+    "available": "Version {{version}} is available",
+    "none": "You have the latest version",
+    "check": "Check now",
+    "checking": "Checking…",
+    "chip": "Update {{version}}",
+    "title": "Update the app",
+    "body": "Version {{version}} can be installed.",
+    "keepsData": "All your data stays as it is. A backup is taken first, then the app closes and opens again by itself.",
+    "install": "Update",
+    "later": "Later",
+    "retry": "Try again",
+    "backingUp": "Taking a backup…",
+    "downloading": "Downloading the new version…",
+    "dontClose": "Do not close the app until it finishes.",
+    "backupFailed": "The backup could not be taken (check that a backup folder is set). An update does not change your data, but having a backup is safer.",
+    "withoutBackup": "Update without a backup",
+    "failed": "The update could not be installed. Check the internet and try again. Your data and the current version are fine."
   }
 }

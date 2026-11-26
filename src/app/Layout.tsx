@@ -33,6 +33,7 @@ import { totalDue } from '@/db/repos/customersRepo';
 import { useApp } from './appContext';
 import { NAV_ITEMS, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
+import { UpdateChip } from '@/features/update/UpdateChip';
 import { NoticeTicker } from './NoticeTicker';
 import { useSettings } from './settingsContext';
 import { TopStrip } from './TopStrip';
@@ -357,6 +358,7 @@ function Topbar() {
       <div className="flex min-w-0 flex-1 justify-start">
         <NoticeTicker />
       </div>
+      <UpdateChip />
       <BackupChip />
       <AlertBell />
       <SyncChip />
