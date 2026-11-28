@@ -24,6 +24,7 @@ import {
 import { withDigits } from '@/domain/digits';
 import { cn } from '@/lib/cn';
 import { CustomerFormDialog } from './CustomerForm';
+import { PhoneNumber } from '@/components/PhoneQr';
 
 const DUE_FILTERS: [DueFilter, string][] = [
   ['all', 'customers.filterAll'],
@@ -87,7 +88,7 @@ export function CustomersPage({ view }: { view: CustomerView }) {
       key: 'phone',
       header: t('customers.phone'),
       width: '1.2fr',
-      render: (c) => (c.phone ? <span className="tabular-nums">{digits(c.phone)}</span> : '—'),
+      render: (c) => (c.phone ? <PhoneNumber phone={c.phone} name={c.name} /> : '—'),
     },
     {
       key: 'village',

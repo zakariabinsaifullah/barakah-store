@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
 import { useSave } from '@/app/useSave';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-picker';
@@ -15,6 +14,7 @@ import { DateText } from '@/components/values';
 import { type LicenseRow, listLicenses, removeLicense, saveLicense } from '@/db/repos/licensesRepo';
 import { daysBetween, todayDhaka } from '@/domain/dates';
 import { parseIntLoose, withDigits } from '@/domain/digits';
+import { DeleteDialog } from '@/components/DeleteDialog';
 
 function Form({ license, onClose }: { license?: LicenseRow; onClose: () => void }) {
   const { t } = useTranslation();
@@ -149,12 +149,12 @@ export function LicensesCard() {
       >
         {form.open && <Form license={form.license} onClose={() => setForm({ open: false })} />}
       </FormDialog>
-      <ConfirmDialog
+      <DeleteDialog
         open={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}
         title={t('license.removeTitle', { name: removing?.name ?? '' })}
+        name={removing?.name}
         description={t('license.removeBody')}
-        danger
         onConfirm={() => {
           if (removing) void save(() => removeLicense(ctx, removing.id), 'common.deleted');
         }}

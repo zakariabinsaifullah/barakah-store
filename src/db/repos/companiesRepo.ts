@@ -14,14 +14,24 @@ export interface CompanyInput {
   phone: string | null;
   address: string | null;
   note: string | null;
+  /** A mobile-banking distributor (bKash, Nagad, Rocket); its SRs are the agents. */
+  mfs_provider?: string | null;
+  /** A recharge (Flexiload) distributor; its SRs bring the load. */
+  recharge_operator?: string | null;
 }
 
 /** Which sidebar sub-menu a company belongs to. */
-export type CompanyGroup = 'medicine' | 'variety';
+export type CompanyGroup = 'medicine' | 'variety' | 'mfs' | 'recharge';
 
-/** Medicine companies are `pharma`; every other kind is listed under variety. */
-export function companyGroupOf(kind: CompanyKind): CompanyGroup {
-  return kind === 'pharma' ? 'medicine' : 'variety';
+/** Mobile-banking distributors first; then `pharma` is medicine and every other kind variety. */
+export function companyGroupOf(company: {
+  kind: CompanyKind;
+  mfs_provider?: string | null;
+  recharge_operator?: string | null;
+}): CompanyGroup {
+  if (company.mfs_provider) return 'mfs';
+  if (company.recharge_operator) return 'recharge';
+  return company.kind === 'pharma' ? 'medicine' : 'variety';
 }
 
 export interface CompanyListRow extends CompanyRow {
@@ -51,13 +61,24 @@ const LIST_SQL = `
 
 export async function listCompanies(
   db: Db,
-  opts: { search?: string; includeInactive?: boolean; group?: CompanyGroup } = {},
+  opts: {
+    search?: string;
+    includeInactive?: boolean;
+    group?: CompanyGroup;
+    /** Without a group, service companies (mobile banking, recharge) are left out unless this is set. */
+    includeMfs?: boolean;
+  } = {},
 ): Promise<CompanyListRow[]> {
   let sql = LIST_SQL;
   const params: SqlValue[] = [];
   if (!opts.includeInactive) sql += ' AND c.is_active = 1';
-  if (opts.group)
-    sql += opts.group === 'medicine' ? " AND c.kind = 'pharma'" : " AND c.kind <> 'pharma'";
+  // Service companies (mobile banking, recharge) are not goods suppliers.
+  const goods = ' AND c.mfs_provider IS NULL AND c.recharge_operator IS NULL';
+  if (opts.group === 'mfs') sql += ' AND c.mfs_provider IS NOT NULL';
+  else if (opts.group === 'recharge') sql += ' AND c.recharge_operator IS NOT NULL';
+  else if (opts.group)
+    sql += `${goods} AND c.kind ${opts.group === 'medicine' ? '=' : '<>'} 'pharma'`;
+  else if (!opts.includeMfs) sql += goods;
   if (opts.search?.trim()) {
     // A company is also found by the name or mobile of one of its SRs.
     const like = likePattern(opts.search);
@@ -103,6 +124,10 @@ function companyColumns(input: CompanyInput) {
     address: input.address?.trim() || null,
     note: input.note?.trim() || null,
     search_text: buildSearchText(name, input.name_bn),
+    ...(input.mfs_provider !== undefined ? { mfs_provider: input.mfs_provider || null } : {}),
+    ...(input.recharge_operator !== undefined
+      ? { recharge_operator: input.recharge_operator || null }
+      : {}),
   };
 }
 

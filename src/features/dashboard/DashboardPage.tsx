@@ -37,6 +37,9 @@ import { formatTaka } from '@/domain/money';
 import { telLink, whatsappLink } from '@/domain/phone';
 import { cn } from '@/lib/cn';
 import { useAlerts } from './useAlerts';
+import { PhoneNumber } from '@/components/PhoneQr';
+import { MfsDashboardCard } from '@/features/mfs/MfsExtras';
+import { RechargeDashboardCard } from '@/features/recharge/RechargeExtras';
 
 const DOT = { danger: 'bg-danger', warning: 'bg-warning', info: 'bg-accent' } as const;
 const TINT = {
@@ -88,7 +91,6 @@ function AlertRow({ alert, onHide }: { alert: Alert; onHide: () => void }) {
   const { settings } = useSettings();
   const sale = useSaleSettings();
   const shop = useShop();
-  const digits = (s: string) => withDigits(s, settings.digits);
   const open = (url: string | null) => {
     if (url) openUrl(url).catch(() => toast.error(t('ledger.openFailed')));
   };
@@ -126,7 +128,7 @@ function AlertRow({ alert, onHide }: { alert: Alert; onHide: () => void }) {
         )}
         {alert.amount != null && <MoneyText paisa={alert.amount} className="font-medium" />}
         {alert.kind === 'srVisit' && alert.phone && (
-          <span className="text-muted">{digits(alert.phone)}</span>
+          <PhoneNumber phone={alert.phone} name={alert.name} className="text-muted" />
         )}
       </span>
       {alert.phone && (
@@ -366,6 +368,9 @@ export function DashboardPage() {
               {t('term.receiveDue')}
             </Button>
           </section>
+
+          <MfsDashboardCard />
+          <RechargeDashboardCard />
 
           <section className={cn(card, 'flex min-h-0 flex-1 flex-col overflow-hidden')}>
             <h2 className="border-b border-line px-5 py-3 text-lg font-semibold">

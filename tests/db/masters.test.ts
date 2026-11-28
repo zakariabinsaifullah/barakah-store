@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RepoCtx } from '@/db/repos/base';
 import { createCompany, createSr, listCompanies } from '@/db/repos/companiesRepo';
 import { createCustomer, listCustomers, totalDue } from '@/db/repos/customersRepo';
+import { deleteCompany, deleteCustomer, deleteProduct } from '@/db/repos/deleteRepo';
 import { ensureDevice } from '@/db/repos/deviceRepo';
 import {
   addOpeningStock,
   adjustStock,
+  browseProducts,
   createProduct,
   getProduct,
   listAlternatives,
@@ -199,6 +201,15 @@ describe('companies', () => {
     expect(await found('প্যারাসিটামল')).toEqual(['Napa']);
     expect(await found('স্কয়ার')).toEqual(['Napa']); // by its company
     expect(await found('সেকলো')).toEqual([]);
+    // The dropdown without typing: by name, and the chosen company's products first.
+    await createProduct(ctx, napa({ name: 'Zimax', name_bn: null, generic_name: 'Azithromycin' }));
+    const browse = async (companyId?: string) =>
+      (await browseProducts(db, { companyId })).map((r) => r.name);
+    expect(await browse()).toEqual(['Napa', 'Zimax']); // by name, whoever makes it
+    const beximco = await company('Zed Agency', 'fmcg');
+    await createProduct(ctx, napa({ name: 'Ace', name_bn: null, company_id: beximco }));
+    expect(await browse()).toEqual(['Ace', 'Napa', 'Zimax']);
+    expect(await browse(square)).toEqual(['Napa', 'Ace', 'Zimax']);
     expect((await listCompanies(db, { group: 'medicine' }))[0]).toMatchObject({
       sr_names: 'সোহেল',
       sr_phones: '01712345678',
@@ -237,6 +248,84 @@ describe('customers', () => {
     expect((await listCustomers(db, { due: 'has' })).map((c) => c.name)).toEqual(['করিম মিয়া']);
     expect((await listCustomers(db, { due: 'none' })).map((c) => c.name)).toEqual(['রহিম']);
     expect(await totalDue(db)).toBe(50000);
+  });
+});
+
+describe('delete', () => {
+  it('removes what nothing points at, hides what has history, and refuses what still holds value', async () => {
+    const square = await createCompany(ctx, {
+      name: 'Square',
+      name_bn: null,
+      kind: 'pharma',
+      phone: null,
+      address: null,
+      note: null,
+    });
+    const sr = await createSr(ctx, square, {
+      name: 'সোহেল',
+      phone: null,
+      phone2: null,
+      visit_days: [],
+      visit_note: null,
+      note: null,
+    });
+    const unused = await createProduct(ctx, napa({ name: 'Unused', name_bn: null }));
+    const stocked = await createProduct(ctx, napa({ company_id: square }));
+    await addOpeningStock(ctx, {
+      productId: stocked,
+      batchNo: 'B1',
+      expiryDate: '2027-12-31',
+      qty: 30,
+      mrpPerPack: 1200,
+      purchasePricePerPack: 1020,
+    });
+    const flag = async (table: string, id: string) =>
+      (
+        await db.query<{ deleted: number; is_active: number }>(
+          `SELECT deleted, is_active FROM ${table} WHERE id = ?`,
+          [id],
+        )
+      )[0];
+
+    // Never used: gone (soft delete). In stock: refused.
+    expect(await deleteProduct(ctx, unused)).toBe('deleted');
+    expect(await flag('products', unused)).toEqual({ deleted: 1, is_active: 1 });
+    await expect(deleteProduct(ctx, stocked)).rejects.toThrow('deleteHasStock');
+    // A company with an active product is refused too.
+    await expect(deleteCompany(ctx, square)).rejects.toThrow('deleteHasProducts');
+
+    // Stock brought to zero: the product has history, so it is hidden and stays readable.
+    const batchId = (await listBatches(db, stocked))[0]!.batch_id;
+    await adjustStock(ctx, { batchId, actualQty: 0, reason: 'count' });
+    expect(await deleteProduct(ctx, stocked)).toBe('hidden');
+    expect(await flag('products', stocked)).toEqual({ deleted: 0, is_active: 0 });
+    expect((await getProduct(db, stocked))?.name).toBe('Napa');
+    expect((await listProducts(db, { kind: 'medicine', today: TODAY })).map((r) => r.name)).toEqual(
+      [],
+    );
+
+    // Now the company can go; its SR goes with it.
+    expect(await deleteCompany(ctx, square)).toBe('hidden');
+    expect(await flag('srs', sr)).toMatchObject({ deleted: 1 });
+    expect(await listCompanies(db, { group: 'medicine' })).toEqual([]);
+
+    // A customer who owes money is refused; one with no history is removed.
+    const input = {
+      name: 'করিম',
+      phone: null,
+      village: null,
+      address: null,
+      father_or_ref: null,
+      credit_limit: 0,
+      note: null,
+      is_vip: false,
+    };
+    const owes = await createCustomer(ctx, input, 5000);
+    const fresh = await createCustomer(ctx, { ...input, name: 'রহিম' });
+    await expect(deleteCustomer(ctx, owes)).rejects.toThrow('deleteHasDue');
+    expect(await deleteCustomer(ctx, fresh)).toBe('deleted');
+    expect((await listCustomers(db, {})).map((c) => c.name)).toEqual(['করিম']);
+    await expect(deleteCustomer(ctx, fresh)).rejects.toThrow('notFound');
   });
 });
 

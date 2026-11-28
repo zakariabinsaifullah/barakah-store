@@ -18,6 +18,15 @@ import { PosPage } from '@/features/sales/PosPage';
 import { SaleDetailPage } from '@/features/sales/SaleDetailPage';
 import { SalesListPage } from '@/features/sales/SalesListPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { MfsCashPage, TotalCashPage } from '@/features/cash/MfsCashPage';
+import { MfsAgentsPage } from '@/features/mfs/MfsAgentsPage';
+import { MfsListPage } from '@/features/mfs/MfsListPage';
+import { MfsTxnPage } from '@/features/mfs/MfsTxnPage';
+import { MfsWalletsPage } from '@/features/mfs/MfsWalletsPage';
+import { RechargeBalancePage } from '@/features/recharge/RechargeBalancePage';
+import { RechargeListPage } from '@/features/recharge/RechargeListPage';
+import { RechargeNewPage } from '@/features/recharge/RechargeNewPage';
+import { InboxPage } from '@/bridge/InboxPage';
 import { Layout } from './Layout';
 import { NAV_PAGES } from './nav';
 
@@ -36,7 +45,19 @@ const PAGES: Record<string, ReactNode> = {
   '/customers/vip': <CustomersPage key="vip" view="vip" />,
   '/companies/medicine': <CompaniesPage key="medicine" group="medicine" />,
   '/companies/variety': <CompaniesPage key="variety" group="variety" />,
-  '/cash': <CashPage />,
+  '/cash/shop': <CashPage />,
+  '/cash/mfs': <MfsCashPage />,
+  '/cash/total': <TotalCashPage />,
+  '/mfs/new': <MfsTxnPage />,
+  '/mfs/list': <MfsListPage />,
+  '/mfs/wallets': <MfsWalletsPage />,
+  '/mfs/inbox': <InboxPage />,
+  '/mfs/agents': <MfsAgentsPage />,
+  '/companies/mfs': <CompaniesPage key="mfs" group="mfs" />,
+  '/companies/recharge': <CompaniesPage key="recharge" group="recharge" />,
+  '/recharge/new': <RechargeNewPage />,
+  '/recharge/list': <RechargeListPage />,
+  '/recharge/balance': <RechargeBalancePage />,
   '/reports': <ReportsPage />,
   '/settings': <SettingsPage />,
 };
@@ -60,6 +81,9 @@ export const router = createHashRouter([
       { path: 'purchases', element: <Navigate to="/purchases/new" replace /> },
       { path: 'purchases/:id', element: <PurchaseDetailPage /> },
       { path: 'companies', element: <Navigate to="/companies/medicine" replace /> },
+      { path: 'cash', element: <Navigate to="/cash/shop" replace /> },
+      { path: 'mfs', element: <Navigate to="/mfs/new" replace /> },
+      { path: 'recharge', element: <Navigate to="/recharge/new" replace /> },
       { path: 'companies/:id', element: <CompanyDetailPage /> },
     ],
   },

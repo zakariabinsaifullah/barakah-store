@@ -5,6 +5,8 @@ import {
   type LucideIcon,
   Pill,
   Settings,
+  Smartphone,
+  SmartphoneCharging,
   ShoppingBasket,
   ShoppingCart,
   Truck,
@@ -64,9 +66,42 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { path: '/companies/medicine', labelKey: 'nav.medicine' },
       { path: '/companies/variety', labelKey: 'nav.variety' },
+      { path: '/companies/mfs', labelKey: 'nav.mfs' },
+      { path: '/companies/recharge', labelKey: 'nav.recharge' },
     ],
   },
-  { path: '/cash', labelKey: 'nav.cash', icon: Wallet },
+  {
+    path: '/mfs',
+    labelKey: 'nav.mfs',
+    icon: Smartphone,
+    children: [
+      { path: '/mfs/new', labelKey: 'nav.mfsNew' },
+      { path: '/mfs/list', labelKey: 'nav.mfsList' },
+      { path: '/mfs/agents', labelKey: 'nav.mfsAgents' },
+      { path: '/mfs/wallets', labelKey: 'nav.mfsWallets' },
+      { path: '/mfs/inbox', labelKey: 'nav.mfsInbox' },
+    ],
+  },
+  {
+    path: '/recharge',
+    labelKey: 'nav.recharge',
+    icon: SmartphoneCharging,
+    children: [
+      { path: '/recharge/new', labelKey: 'nav.rechargeNew' },
+      { path: '/recharge/list', labelKey: 'nav.rechargeList' },
+      { path: '/recharge/balance', labelKey: 'nav.rechargeBalance' },
+    ],
+  },
+  {
+    path: '/cash',
+    labelKey: 'nav.cash',
+    icon: Wallet,
+    children: [
+      { path: '/cash/shop', labelKey: 'nav.cashShop' },
+      { path: '/cash/mfs', labelKey: 'nav.cashMfs' },
+      { path: '/cash/total', labelKey: 'nav.cashTotal' },
+    ],
+  },
   { path: '/reports', labelKey: 'nav.reports', icon: BarChart3 },
   { path: '/settings', labelKey: 'nav.settings', icon: Settings },
 ];

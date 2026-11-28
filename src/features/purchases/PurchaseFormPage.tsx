@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Save, Trash2 } from 'lucide-react';
+import { ChevronDown, Save, Trash2 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -11,7 +11,13 @@ import { Button } from '@/components/ui/button';
 import { CheckField, SelectField, TextField } from '@/components/ui/field';
 import { MoneyText, QtyText } from '@/components/values';
 import { listCompanies, listSrs } from '@/db/repos/companiesRepo';
-import { getProduct, type ProductListRow, searchProducts } from '@/db/repos/productsRepo';
+import {
+  BROWSE_LIMIT,
+  browseProducts,
+  getProduct,
+  type ProductListRow,
+  searchProducts,
+} from '@/db/repos/productsRepo';
 import { createPurchase } from '@/db/repos/purchasesRepo';
 import { parseExpiryInput } from '@/domain/dates';
 import { parseIntLoose, withDigits } from '@/domain/digits';
@@ -83,6 +89,19 @@ export function PurchaseFormPage() {
     queryFn: () => searchProducts(ctx.db, term),
     enabled: term.trim().length > 0,
   });
+  // The same box works as a dropdown: click it (or press ↓) to see the products, type to narrow.
+  const [browse, setBrowse] = useState(false);
+  const { data: browseRows = [] } = useQuery({
+    queryKey: ['pos-browse', companyId],
+    queryFn: () => browseProducts(ctx.db, { companyId: companyId || undefined }),
+    enabled: browse && !term.trim(),
+  });
+  const showList = !!search.trim() || browse;
+  const list = search.trim() ? results : browse ? browseRows : [];
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
 
   const newLine = (product: ProductListRow, count = ''): Line => ({
     key: String(nextKey.current++),
@@ -256,34 +275,68 @@ export function PurchaseFormPage() {
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
-                  setActive((i) => Math.min(i + 1, results.length - 1));
+                  if (!showList) setBrowse(true);
+                  else setActive((i) => Math.min(i + 1, list.length - 1));
                 } else if (e.key === 'ArrowUp') {
                   e.preventDefault();
                   setActive((i) => Math.max(i - 1, 0));
-                } else if (e.key === 'Enter' && results[active]) {
+                } else if (e.key === 'Enter' && list[active]) {
                   e.preventDefault();
-                  add(results[active]);
+                  setBrowse(false);
+                  add(list[active]);
                 } else if (e.key === 'Escape') {
+                  setBrowse(false);
                   setSearch('');
                 }
               }}
+              onClick={() => setBrowse(true)}
+              onBlur={() => setBrowse(false)}
               placeholder={t('purchases.searchPlaceholder')}
               aria-label={t('purchases.searchPlaceholder')}
               autoComplete="off"
               spellCheck={false}
-              className="h-11 w-full rounded-xl border border-line-strong bg-surface px-4 placeholder:text-subtle"
+              className="h-11 w-full rounded-xl border border-line-strong bg-surface pr-12 pl-4 placeholder:text-subtle"
             />
-            {search.trim() && (
-              <ul className="absolute z-20 mt-1 max-h-[50vh] w-full overflow-y-auto rounded-xl border border-line bg-surface shadow-xl">
-                {results.length === 0 && (
+            <button
+              type="button"
+              tabIndex={-1}
+              title={t('pos.browse')}
+              aria-label={t('pos.browse')}
+              aria-expanded={showList}
+              // Keep the typing cursor in the box while opening or closing the list.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setBrowse((open) => !open);
+                searchRef.current?.focus();
+              }}
+              className="absolute top-0 right-0 flex h-11 w-12 items-center justify-center rounded-r-xl text-muted hover:text-ink"
+            >
+              <ChevronDown
+                className={cn('size-5 transition-transform', showList && 'rotate-180')}
+                aria-hidden
+              />
+            </button>
+
+            {showList && (
+              <ul
+                ref={listRef}
+                // A click in the list must not take the cursor out of the search box.
+                onMouseDown={(e) => e.preventDefault()}
+                className="absolute z-20 mt-1 max-h-[50vh] w-full overflow-y-auto rounded-xl border border-line bg-surface shadow-xl"
+              >
+                {list.length === 0 && (
                   <li className="px-4 py-3 text-muted">{t('common.nothingFound')}</li>
                 )}
-                {results.map((p, i) => (
+                {list.map((p, i) => (
                   <li key={p.id}>
                     <button
                       type="button"
+                      data-active={i === active}
                       onMouseEnter={() => setActive(i)}
-                      onClick={() => add(p)}
+                      onClick={() => {
+                        setBrowse(false);
+                        add(p);
+                      }}
                       className={cn(
                         'flex w-full items-center gap-4 px-4 py-2 text-left',
                         i === active && 'bg-selected',
@@ -304,6 +357,11 @@ export function PurchaseFormPage() {
                     </button>
                   </li>
                 ))}
+                {!search.trim() && list.length >= BROWSE_LIMIT && (
+                  <li className="border-t border-line px-4 py-2 text-sm text-muted">
+                    {t('pos.browseMore')}
+                  </li>
+                )}
               </ul>
             )}
           </div>

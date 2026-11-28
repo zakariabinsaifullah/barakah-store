@@ -157,6 +157,10 @@ describe('cash book', () => {
       expenses: 8000,
       ownerWithdraw: 10000,
       refunds: 0,
+      fromMfs: 0,
+      toMfs: 0,
+      rechargeIn: 0,
+      rechargeOut: 0,
     });
     // 1000 + 140 + 50 + 30 + 40 − 80 − 80 − 100 = ৳1,000
     expect(day).toMatchObject({ opening: 100000, closing: 100000 });

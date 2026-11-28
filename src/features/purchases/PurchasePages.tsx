@@ -6,7 +6,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
 import { useSave } from '@/app/useSave';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
@@ -37,6 +36,7 @@ import { addDays, dhakaDateOf, formatMonthYear, todayDhaka } from '@/domain/date
 import { withDigits } from '@/domain/digits';
 import { cn } from '@/lib/cn';
 import { PayCompanyDialog } from '../companies/CompanyTabs';
+import { DeleteDialog } from '@/components/DeleteDialog';
 
 const dash = <span className="text-subtle">—</span>;
 
@@ -676,13 +676,12 @@ export function PurchaseDetailPage() {
         )}
       </FormDialog>
       <PayCompanyDialog companyId={purchase.company_id} open={paying} onOpenChange={setPaying} />
-      <ConfirmDialog
+      <DeleteDialog
         open={confirmVoid}
         onOpenChange={setConfirmVoid}
         title={t('purchases.voidTitle')}
         description={t('purchases.voidBody')}
         confirmLabel={t('sales.voidConfirm')}
-        danger
         onConfirm={() => void save(() => voidPurchase(ctx, purchase.id), 'purchases.voided')}
       />
     </div>

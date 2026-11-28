@@ -10,6 +10,8 @@ export type AlertKind =
   | 'promiseToday'
   | 'promiseMissed'
   | 'overLimit'
+  | 'mfsLow'
+  | 'rechargeLow'
   | 'srVisit'
   | 'license'
   | 'clock'
@@ -48,6 +50,8 @@ export const ALERT_ORDER: AlertKind[] = [
   'promiseToday',
   'promiseMissed',
   'overLimit',
+  'mfsLow',
+  'rechargeLow',
   'stockLow',
   'srVisit',
   'license',
@@ -65,6 +69,8 @@ export const ALERT_SEVERITY: Record<AlertKind, Severity> = {
   promiseToday: 'warning',
   promiseMissed: 'danger',
   overLimit: 'warning',
+  mfsLow: 'warning',
+  rechargeLow: 'warning',
   srVisit: 'info',
   license: 'warning',
   clock: 'danger',
@@ -82,11 +88,13 @@ export const ALERT_LIST_ROUTE: Record<AlertKind, string> = {
   promiseToday: '/customers/dues',
   promiseMissed: '/customers/dues',
   overLimit: '/customers/dues',
+  mfsLow: '/mfs/wallets',
+  rechargeLow: '/recharge/balance',
   srVisit: '/companies/medicine',
-  license: '/settings',
-  clock: '/settings',
-  sync: '/settings',
-  backup: '/settings',
+  license: '/settings?tab=alerts',
+  clock: '/settings?tab=backup',
+  sync: '/settings?tab=backup',
+  backup: '/settings?tab=backup',
 };
 
 export interface ProductUnits {
@@ -150,6 +158,45 @@ export interface LicenseFact {
   remind_days_before: number;
 }
 
+/** The names people use for the providers; brand names are written the same in both languages. */
+const MFS_BRAND: Record<string, string> = {
+  bkash: 'bKash',
+  nagad: 'Nagad',
+  rocket: 'Rocket',
+  upay: 'Upay',
+  surecash: 'SureCash',
+  mcash: 'mCash',
+  mycash: 'MyCash',
+  okwallet: 'OK Wallet',
+  tap: 'Tap',
+  telecash: 'TeleCash',
+  islamicwallet: 'Islamic Wallet',
+  meghnapay: 'Meghna Pay',
+  cellfin: 'CellFin',
+};
+
+export interface MfsLowFact {
+  account_id: string;
+  provider: string;
+  label: string | null;
+  balance: number;
+}
+
+const OPERATOR_BRAND: Record<string, string> = {
+  gp: 'Grameenphone',
+  robi: 'Robi',
+  airtel: 'Airtel',
+  banglalink: 'Banglalink',
+  teletalk: 'Teletalk',
+};
+
+export interface RechargeLowFact {
+  account_id: string;
+  operator: string;
+  label: string | null;
+  balance: number;
+}
+
 export interface AlertFacts {
   batches: ExpiringBatch[];
   stock: StockLevel[];
@@ -158,6 +205,10 @@ export interface AlertFacts {
   srs: SrFact[];
   licenses: LicenseFact[];
   backupStale: boolean;
+  /** Mobile-banking wallets below their warning level. */
+  mfsLow?: MfsLowFact[];
+  /** Recharge (Flexiload) accounts below their warning level. */
+  rechargeLow?: RechargeLowFact[];
   /** The PC clock is more than 5 minutes away from the server's. */
   clockWrong?: boolean;
   /** Cloud sync is on but has not succeeded for 24 hours. */
@@ -251,6 +302,24 @@ export function buildAlerts(
     });
   }
 
+  for (const w of facts.mfsLow ?? []) {
+    add('mfsLow', {
+      key: `mfs:${w.account_id}`,
+      name: w.label || MFS_BRAND[w.provider] || w.provider,
+      amount: w.balance,
+      route: '/mfs/wallets',
+    });
+  }
+
+  for (const a of facts.rechargeLow ?? []) {
+    add('rechargeLow', {
+      key: `recharge:${a.account_id}`,
+      name: a.label || OPERATOR_BRAND[a.operator] || a.operator,
+      amount: a.balance,
+      route: '/recharge/balance',
+    });
+  }
+
   for (const sr of facts.srs) {
     if (!sr.visit_days.includes(weekday)) continue;
     add('srVisit', {
@@ -270,15 +339,15 @@ export function buildAlerts(
       name: l.name,
       sub: l.number,
       expiry: l.expiry_date,
-      route: '/settings',
+      route: '/settings?tab=alerts',
     });
     // An expired licence is urgent, not just a reminder.
     if (days < 0) (alerts[alerts.length - 1] as Alert).severity = 'danger';
   }
 
-  if (facts.clockWrong) add('clock', { key: 'clock', name: '', route: '/settings' });
-  if (facts.syncStale) add('sync', { key: 'sync', name: '', route: '/settings' });
-  if (facts.backupStale) add('backup', { key: 'backup', name: '', route: '/settings' });
+  if (facts.clockWrong) add('clock', { key: 'clock', name: '', route: '/settings?tab=backup' });
+  if (facts.syncStale) add('sync', { key: 'sync', name: '', route: '/settings?tab=backup' });
+  if (facts.backupStale) add('backup', { key: 'backup', name: '', route: '/settings?tab=backup' });
   return alerts;
 }
 

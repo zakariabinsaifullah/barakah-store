@@ -272,6 +272,7 @@ Built and covered by tests (92 Vitest tests pass); none of these were clicked th
 - The app's own calendar date picker replaces the system one everywhere.
 - Top strip (salam, Bismillah, English/Bangla/Hijri date, clock) and a rotating notice pill in the top bar; seen in the running app.
 - Global search box in the top bar (Ctrl+K) with a popup over products, customers, companies/SRs and sale memos; opened and searched in the running app.
+- QR button beside every mobile number (customer list and page, company and SR numbers, dashboard SR visits): popup with a call QR and a WhatsApp QR, drawn locally. Built after 0.2.0 (2026-11-28); not seen in the app and not scanned with a phone.
 - Search by sound in either script (migration 0005, local `search_keys` table): tested in Vitest, not tried in the app. Irregular English spellings (Unilever, ACI) do not match their Bangla form.
 
 ## Phase 8 — Packaging and release
@@ -292,3 +293,63 @@ GitHub (2026-11-26): repo `zakariabinsaifullah/barakah-store` (public). CI passe
 Not checked:
 - Windows and Linux installers were built but never installed or run (built only by GitHub Actions; the owner tests Windows by hand, including install with the internet off and that reinstall keeps the data).
 - Opening the downloaded dmg on another Mac through Gatekeeper.
+
+## Mobile banking service (PLAN §17)
+### Step 1 — Wallets and transactions (2026-11-28)
+- [x] Migration 0006: `mfs_accounts`, `mfs_transactions` (append-only, synced), `v_mfs_wallet_balance`.
+- [x] `mfsRepo`: wallets, cash in / cash out / send money, charge, provider fee, customer credit into বাকি, commission estimate, match balance, commission received, cancel by reversal, drawer transfer and count, day figures, list and totals.
+- [x] Screens: মোবাইল ব্যাংকিং → নতুন লেনদেন · লেনদেন লিস্ট · ওয়ালেট; ক্যাশ হিসাব → দোকানের ক্যাশ · মোবাইল ব্যাংকিং ক্যাশ · মোট ক্যাশ.
+- [x] Shop cash book shows money moved to and from the mobile-banking drawer.
+
+Tested (Vitest, 3 tests): wallet and drawer effect of each type, commission estimate, duplicate account, send-money rule, low-wallet block, customer credit and its cancel, summary totals, the two drawers and counting.
+Not checked: every screen (none has been opened in the app), sync of the two new tables against real Firebase.
+
+### Step 2 — Agents and float (2026-11-28)
+- [x] Migration 0007: `companies.mfs_provider` (a distributor is a company with a provider; its SRs are the agents), `mfs_transactions` rebuilt with two more types (`agent_payment`, `agent_receipt`).
+- [x] `recordAgentFloat` (e-money taken or given back, part cash, rest on the distributor's payable account) and `settleAgent` (cash paid or received later, from the mobile-banking drawer, ledger method `mfs_cash` so the shop cash book ignores it). Cancel reverses the wallet, the drawer and the account.
+- [x] Screens: মোবাইল ব্যাংকিং → এজেন্ট লেনদেন; কোম্পানি ও এসআর → মোবাইল ব্যাংকিং (list, form with provider). The company page's pay/receive buttons use the mobile-banking drawer for a distributor; its statement names the float lines.
+- [x] Distributors are kept out of the medicine/variety lists, the purchase form and product company pickers.
+
+Tested (Vitest, 1 test): float on credit, later payment, return into the shop's favour, receipt, shop drawer untouched, cancel, provider mismatch, list separation.
+Not checked: every screen (none opened in the app).
+
+### Step 3 — Control and earnings (2026-11-28)
+- [x] Alert kind `mfsLow`: a wallet below its warning level shows in the bell, the top-bar notices, the dashboard list and the daily notification.
+- [x] Dashboard card: today's cash in, cash out and estimated earnings, each wallet's balance and the mobile-banking drawer (hidden until a wallet exists).
+- [x] Daily limit per customer number (settings, per computer): the new-transaction screen shows what the number has already done today and warns past the limit; it never blocks.
+- [x] Reports: "মোবাইল ব্যাংকিং" by day / month / provider (with commission received beside the estimate) and "মোবাইল ব্যাংকিং রেজিস্টার"; print and CSV like the others.
+- [x] Customer page: a section with that customer's mobile-banking transactions.
+
+Tested (Vitest, 1 test): low-wallet alert, per-number day total with a cancelled entry, limits setting, provider and day report, register.
+Not checked: every screen (none opened in the app); the two new tables have not been synced against real Firebase.
+
+All three steps of PLAN §17 are built. Flexiload is a separate, later plan.
+
+## Delete with two confirmations (2026-11-28, owner's request)
+- [x] `DeleteDialog`: step 1 asks; step 2 needs the word DELETE (or ডিলিট) typed before the button works.
+- [x] `deleteRepo`: product, customer, company (with its SRs), wallet. Nothing is erased: an unused record gets `deleted = 1`; one with history gets `is_active = 0` so old memos and reports keep it. Refused while there is stock, a due, a payable, active products or a wallet balance.
+- [x] Used for: delete product / customer / company / wallet (new buttons), remove SR, licence and cash entry, and cancelling a sale, a purchase and a mobile-banking entry.
+- Sales, purchases and ledger rows still cannot be deleted, only cancelled (rules 8 and 9).
+
+Tested (Vitest): unused vs. used vs. refused for product, company, customer and wallet. The dialog itself has not been tried in the app.
+
+## Flexiload (PLAN §18), 2026-11-28
+- [x] Migration 0009: `recharge_accounts`, `recharge_transactions` (append-only, synced), `v_recharge_balance`, `companies.recharge_operator`.
+- [x] `rechargeRepo`: accounts, recharge (with customer credit), buy load (part cash, rest payable), match balance, cancel by reversal, operator guess from the number, list, totals, reports, register.
+- [x] Shop cash book counts recharge cash in and cash paid for load.
+- [x] Screens: ফ্লেক্সিলোড → নতুন রিচার্জ · রিচার্জ লিস্ট · ব্যালেন্স ও লোড কেনা; কোম্পানি ও এসআর → ফ্লেক্সিলোড.
+- [x] Dashboard card, `rechargeLow` alert, customer-page section, two reports, delete rule for an account.
+
+Tested (Vitest, 3 tests): operator guess, load bought on credit and paid, recharges in cash and on a due, shop cash figures, a number's history, totals, cancel of a recharge and of a purchase, report and register, counted balance, low-balance alert, delete rule.
+Not checked: every screen (none opened in the app); sync of the two new tables against real Firebase.
+
+## Phone bridge, optional (PLAN §19), 2026-11-28
+- [x] Rust LAN server (`bridge.rs`) with pairing code, phone page (no app needed), commands to start/stop, push a dial item, collect SMS, status.
+- [x] Migration 0010: local `bridge_inbox`; `recharge_accounts.dial_template`.
+- [x] Settings card: on/off, QR and address, "phone connected" indicator, test button, new pairing code, port.
+- [x] SMS inbox screen (paste by hand or from the phone page), suggestion per message, "লেনদেন লিখুন" opens the transaction form pre-filled; saving marks the message done.
+- [x] Recharge: after saving, the code is offered on the phone when the account has a dial code.
+- [x] Wallet and recharge account numbers are optional (add later), validated when typed; operator-prefix warning.
+
+Tested: Rust test of the server (pairing code, pending list, SMS, done); Vitest for the SMS reader (with made-up messages), dial code, inbox storage, bridge settings, later-added numbers.
+Not checked: the server running inside the app, the phone page on a real phone, the `tel:` link on Android, Windows firewall prompt, real provider SMS wording. Automatic SMS reading (Android app) is not built.

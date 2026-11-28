@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Boxes, Pencil, Plus } from 'lucide-react';
+import { Boxes, Pencil, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
 import { useSave } from '@/app/useSave';
@@ -27,6 +27,8 @@ import { cn } from '@/lib/cn';
 import { ExpiryBadge } from './ExpiryBadge';
 import { ProductFormDialog } from './ProductForm';
 import { AdjustStockDialog, OpeningStockDialog, ReturnToCompanyDialog } from './StockDialogs';
+import { DeleteDialog } from '@/components/DeleteDialog';
+import { deleteProduct } from '@/db/repos/deleteRepo';
 
 function Section({
   title,
@@ -61,6 +63,8 @@ export function ProductDetailPage({ kind }: { kind: ProductKind }) {
   const [editing, setEditing] = useState(false);
   const [opening, setOpening] = useState(false);
   const [confirmActive, setConfirmActive] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
   const [adjusting, setAdjusting] = useState<BatchStockRow | null>(null);
   const [returning, setReturning] = useState<BatchStockRow | null>(null);
   const [writingOff, setWritingOff] = useState<BatchStockRow | null>(null);
@@ -170,6 +174,10 @@ export function ProductDetailPage({ kind }: { kind: ProductKind }) {
           <>
             <Button variant="outline" onClick={() => setConfirmActive(true)}>
               {t(product.is_active ? 'common.deactivate' : 'common.activate')}
+            </Button>
+            <Button variant="outline" className="text-danger" onClick={() => setDeleting(true)}>
+              <Trash2 className="size-4" aria-hidden />
+              {t('common.delete')}
             </Button>
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden />
@@ -357,6 +365,18 @@ export function ProductDetailPage({ kind }: { kind: ProductKind }) {
         description={t(product.is_active ? 'products.deactivateBody' : 'products.activateBody')}
         danger={!!product.is_active}
         onConfirm={() => void save(() => setProductActive(ctx, product.id, !product.is_active))}
+      />
+      <DeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('delete.productTitle')}
+        name={product.name}
+        description={t('delete.productBody')}
+        onConfirm={() =>
+          void save(() => deleteProduct(ctx, product.id), 'common.deleted').then(
+            (ok) => ok && navigate(`/${kind}`),
+          )
+        }
       />
       <ConfirmDialog
         open={!!writingOff}

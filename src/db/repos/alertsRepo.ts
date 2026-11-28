@@ -6,7 +6,9 @@ import {
   type ExpiringBatch,
   type LicenseFact,
   type LimitFact,
+  type MfsLowFact,
   type PromiseFact,
+  type RechargeLowFact,
   type StockLevel,
 } from '@/domain/alerts';
 import { addDays, type Ymd } from '@/domain/dates';
@@ -70,6 +72,18 @@ export async function loadAlertFacts(
   const licenses = await db.query<LicenseFact>(
     'SELECT id, name, number, expiry_date, remind_days_before FROM licenses WHERE deleted = 0',
   );
+  const mfsLow = await db.query<MfsLowFact>(
+    `SELECT a.id AS account_id, a.provider, a.label, COALESCE(b.balance, 0) AS balance
+     FROM mfs_accounts a LEFT JOIN v_mfs_wallet_balance b ON b.account_id = a.id
+     WHERE a.deleted = 0 AND a.is_active = 1 AND a.low_alert IS NOT NULL
+       AND COALESCE(b.balance, 0) < a.low_alert`,
+  );
+  const rechargeLow = await db.query<RechargeLowFact>(
+    `SELECT a.id AS account_id, a.operator, a.label, COALESCE(b.balance, 0) AS balance
+     FROM recharge_accounts a LEFT JOIN v_recharge_balance b ON b.account_id = a.id
+     WHERE a.deleted = 0 AND a.is_active = 1 AND a.low_alert IS NOT NULL
+       AND COALESCE(b.balance, 0) < a.low_alert`,
+  );
   const settings = await getAllSettings(db);
   const syncState = await getSyncState(db);
   const syncOn = settings.sync_enabled === '1' && !!settings.firebase_config;
@@ -84,6 +98,8 @@ export async function loadAlertFacts(
     syncStale: syncOn && Date.now() - lastSync > 24 * 3_600_000,
     srs: srs.map((s) => ({ ...s, visit_days: parseVisitDays(s.visit_days) })),
     backupStale,
+    mfsLow,
+    rechargeLow,
   };
 }
 

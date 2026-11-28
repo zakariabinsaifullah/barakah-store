@@ -77,6 +77,14 @@ export interface CashFlow {
   expenses: number;
   ownerWithdraw: number;
   refunds: number;
+  /** Cash brought back from the mobile-banking drawer. */
+  fromMfs: number;
+  /** Cash moved to the mobile-banking drawer. */
+  toMfs: number;
+  /** Cash customers paid for recharges (Flexiload). */
+  rechargeIn: number;
+  /** Cash paid on the spot for load bought from a distributor. */
+  rechargeOut: number;
 }
 
 export function netCash(f: CashFlow): number {
@@ -84,7 +92,11 @@ export function netCash(f: CashFlow): number {
     f.cashSales +
     f.dueCollected +
     f.income +
-    f.ownerDeposit -
+    f.ownerDeposit +
+    f.fromMfs +
+    f.rechargeIn -
+    f.rechargeOut -
+    f.toMfs -
     f.paidToCompanies -
     f.expenses -
     f.ownerWithdraw -
@@ -125,6 +137,24 @@ export async function cashFlow(db: Db, from: Ymd, to: Ymd): Promise<CashFlow> {
     expenses: entry('expense'),
     ownerWithdraw: entry('owner_withdraw'),
     refunds: entry('sale_refund'),
+    // A transfer is one mfs_transactions row; the shop drawer moves the opposite way.
+    fromMfs: await sum(
+      `SELECT -SUM(cash_delta) AS v FROM mfs_transactions WHERE deleted = 0
+         AND txn_type = 'transfer' AND cash_delta < 0 AND txn_at BETWEEN ? AND ?`,
+    ),
+    toMfs: await sum(
+      `SELECT SUM(cash_delta) AS v FROM mfs_transactions WHERE deleted = 0
+         AND txn_type = 'transfer' AND cash_delta > 0 AND txn_at BETWEEN ? AND ?`,
+    ),
+    // Reversal rows carry the opposite sign, so a cancelled entry nets out.
+    rechargeIn: await sum(
+      `SELECT SUM(cash_delta) AS v FROM recharge_transactions WHERE deleted = 0
+         AND txn_type = 'recharge' AND txn_at BETWEEN ? AND ?`,
+    ),
+    rechargeOut: await sum(
+      `SELECT -SUM(cash_delta) AS v FROM recharge_transactions WHERE deleted = 0
+         AND txn_type = 'buy' AND txn_at BETWEEN ? AND ?`,
+    ),
   };
 }
 

@@ -1,4 +1,5 @@
 pub mod backup;
+pub mod bridge;
 pub mod db;
 pub mod error;
 pub mod paths;
@@ -68,6 +69,7 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             let db_path = data_dir.join(paths::DB_FILE_NAME);
             let conn = db::open(&db_path)?;
+            app.manage(bridge::BridgeState::default());
             app.manage(db::DbState {
                 conn: Mutex::new(Some(conn)),
                 db_path,
@@ -89,6 +91,11 @@ pub fn run() {
             backup::backup_prune,
             backup::db_export_csv,
             paths::app_paths,
+            bridge::bridge_start,
+            bridge::bridge_stop,
+            bridge::bridge_push,
+            bridge::bridge_take_sms,
+            bridge::bridge_status,
             print_page,
             read_text_file,
             write_text_file,

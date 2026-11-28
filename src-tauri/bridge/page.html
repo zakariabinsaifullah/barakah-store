@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বারাকাহ স্টোর — ফোন ব্রিজ</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Noto Sans Bengali", sans-serif; background: #f1f4fa; color: #14213d; font-size: 17px; }
+  header { background: #0f1b3d; color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+  header b { flex: 1; font-size: 18px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #c0392b; }
+  .dot.ok { background: #2ecc71; }
+  main { padding: 14px; max-width: 640px; margin: 0 auto; }
+  h2 { font-size: 16px; margin: 18px 4px 8px; color: #55607a; font-weight: 600; }
+  .card { background: #fff; border: 1px solid #d9dfec; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: .5px; }
+  .sub { color: #55607a; margin-top: 2px; }
+  .code { font-family: ui-monospace, monospace; background: #f1f4fa; border-radius: 8px; padding: 8px 10px; margin: 10px 0; word-break: break-all; }
+  .row { display: flex; gap: 10px; }
+  a.btn, button { flex: 1; display: block; text-align: center; border: 0; border-radius: 12px; padding: 14px 10px; font-size: 18px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  a.btn { background: #0f1b3d; color: #fff; }
+  button.done { background: #e8f7ee; color: #1e8449; }
+  button.send { background: #0f1b3d; color: #fff; width: 100%; margin-top: 10px; }
+  textarea { width: 100%; min-height: 110px; border: 1px solid #c3cbe0; border-radius: 10px; padding: 10px; font: inherit; }
+  .empty { color: #7a849c; text-align: center; padding: 22px 8px; }
+  .note { color: #7a849c; font-size: 14px; margin: 6px 4px; }
+  .msg { color: #1e8449; font-weight: 600; margin-top: 8px; min-height: 22px; }
+</style>
+</head>
+<body>
+<header><b>বারাকাহ স্টোর — ফোন ব্রিজ</b><span id="dot" class="dot" title="সংযোগ"></span></header>
+<main>
+  <h2>ডায়াল করার জন্য অপেক্ষায়</h2>
+  <div id="list"><div class="card empty">কম্পিউটার থেকে কিছু পাঠালে এখানে আসবে।</div></div>
+  <p class="note">"ডায়াল করুন" চাপলে ফোনের ডায়ালারে কোডটি বসে যাবে। নম্বর ও টাকা মিলিয়ে দেখে নিজে কল চাপুন ও পিন দিন। এই পাতা নিজে থেকে কিছু পাঠায় না।</p>
+
+  <h2>এসএমএস কম্পিউটারে পাঠান</h2>
+  <div class="card">
+    <textarea id="sms" placeholder="বিকাশ / নগদ / রকেট বা অপারেটরের এসএমএস কপি করে এখানে পেস্ট করুন"></textarea>
+    <button class="send" id="send">কম্পিউটারে পাঠান</button>
+    <div class="msg" id="msg"></div>
+  </div>
+  <p class="note">এই পাতাটি খোলা রাখুন। ফোন ও কম্পিউটার একই ওয়াই-ফাইতে থাকতে হবে।</p>
+</main>
+<script>
+(function () {
+  var base = location.pathname.replace(/\/+$/, '');
+  var dot = document.getElementById('dot');
+  var list = document.getElementById('list');
+  var shown = '';
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function render(items) {
+    var key = JSON.stringify(items);
+    if (key === shown) return;
+    shown = key;
+    list.textContent = '';
+    if (!items.length) { list.appendChild(el('div', 'card empty', 'কম্পিউটার থেকে কিছু পাঠালে এখানে আসবে।')); return; }
+    items.forEach(function (it) {
+      var card = el('div', 'card');
+      card.appendChild(el('div', 'title', it.title || ''));
+      if (it.sub) card.appendChild(el('div', 'sub', it.sub));
+      card.appendChild(el('div', 'code', it.dial || ''));
+      var row = el('div', 'row');
+      var a = el('a', 'btn', 'ডায়াল করুন');
+      a.href = 'tel:' + encodeURIComponent(it.dial || '');
+      var done = el('button', 'done', 'হয়ে গেছে');
+      done.onclick = function () {
+        fetch(base + '/api/done', { method: 'POST', body: JSON.stringify({ id: it.id }) }).then(poll);
+      };
+      row.appendChild(a); row.appendChild(done); card.appendChild(row);
+      list.appendChild(card);
+    });
+  }
+  function poll() {
+    return fetch(base + '/api/pending', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) { dot.className = 'dot ok'; render(d.items || []); })
+      .catch(function () { dot.className = 'dot'; });
+  }
+  poll(); setInterval(poll, 2000);
+  document.getElementById('send').onclick = function () {
+    var box = document.getElementById('sms'), msg = document.getElementById('msg');
+    var text = box.value.trim();
+    if (!text) return;
+    fetch(base + '/api/sms', { method: 'POST', body: JSON.stringify({ sender: '', body: text }) })
+      .then(function (r) { if (!r.ok) throw 0; box.value = ''; msg.style.color = '#1e8449'; msg.textContent = 'কম্পিউটারে পাঠানো হয়েছে।'; })
+      .catch(function () { msg.style.color = '#c0392b'; msg.textContent = 'পাঠানো যায়নি — সংযোগ দেখুন।'; });
+  };
+})();
+</script>
+</body>
+</html>

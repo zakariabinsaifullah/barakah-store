@@ -40,7 +40,7 @@ function useResults(term: string): Section[] {
       const [products, customers, companies, sales] = await Promise.all([
         searchProducts(ctx.db, term, 6),
         listCustomers(ctx.db, { search: term }),
-        listCompanies(ctx.db, { search: term }),
+        listCompanies(ctx.db, { search: term, includeMfs: true }),
         listSales(ctx.db, { search: term, limit: 4 }),
       ]);
       // People whose own name matches come before those found by village or father's name.

@@ -3,6 +3,7 @@ import { compareHlc, formatHlc, Hlc, parseHlc } from '@/domain/hlc';
 import { newId } from '@/domain/ids';
 import { formatQty, toBaseUnits } from '@/domain/qty';
 import { soundKeys, soundPattern, soundText } from '@/domain/phonetic';
+import { buildDialCode, isValidDialTemplate, parseSms } from '@/domain/smsParse';
 import { buildSearchText, likePattern, normaliseSearch } from '@/domain/search';
 import { parseDisplaySettings } from '@/config/settings';
 import bn from '@/i18n/bn.json';
@@ -120,6 +121,66 @@ describe('search by sound', () => {
     expect(soundPattern('sarkar')).toBe('% srkr%');
     expect(soundPattern('হাসান সর')).toBe('% hsn sr%');
     expect(soundPattern('না')).toBeNull();
+  });
+});
+
+describe('sms reading and dial codes', () => {
+  // These messages are made up in the usual style; real wording differs by provider and changes.
+  it('picks out what it recognises and leaves the rest empty', () => {
+    expect(
+      parseSms(
+        'bKash',
+        'Cash In Tk 1,500.00 to 01811111111 successful. Fee Tk 0.00. Balance Tk 48,500.00. TrxID 9AB12CD3EF at 28/11/2026 13:05',
+      ),
+    ).toEqual({
+      provider: 'bkash',
+      kind: 'cash_in',
+      amount: 150_000,
+      phone: '01811111111',
+      trxId: '9AB12CD3EF',
+      balance: 4_850_000,
+      fee: 0,
+    });
+    expect(
+      parseSms(
+        'NAGAD',
+        'Cash Out Received. Amount: Tk 2000 Customer: 01911111111 TxnID: 71ABCDEF Balance: Tk 12,000.50',
+      ),
+    ).toMatchObject({
+      provider: 'nagad',
+      kind: 'cash_out',
+      amount: 200_000,
+      phone: '01911111111',
+      trxId: '71ABCDEF',
+      balance: 1_200_050,
+    });
+    expect(parseSms('', 'রিচার্জ সফল হয়েছে। ০১৭১১১১১১১১ নম্বরে ৳ ৫০')).toMatchObject({
+      kind: 'recharge',
+      amount: 5000,
+      phone: '01711111111',
+    });
+    expect(parseSms('', 'hello there')).toEqual({
+      provider: null,
+      kind: null,
+      amount: null,
+      phone: null,
+      trxId: null,
+      balance: null,
+      fee: null,
+    });
+  });
+  it('fills a recharge code and never includes the PIN', () => {
+    expect(isValidDialTemplate('*123*{number}*{amount}*{pin}#')).toBe(true);
+    expect(isValidDialTemplate('*123*{number}#')).toBe(false); // no amount
+    expect(isValidDialTemplate('call {number} {amount}')).toBe(false);
+    expect(buildDialCode('*123*{number}*{amount}*{pin}#', '01711111111', 5000)).toEqual({
+      code: '*123*01711111111*50*',
+      needsPin: true,
+    });
+    expect(buildDialCode('*123*{number}*{amount}#', '01711111111', 10_000)).toEqual({
+      code: '*123*01711111111*100#',
+      needsPin: false,
+    });
   });
 });
 

@@ -43,6 +43,7 @@ import { cn } from '@/lib/cn';
 import type { PurchaseStart } from '../purchases/PurchaseFormPage';
 import { usePurchaseColumns } from '../purchases/PurchasePages';
 import { useUnitLabel } from '../products/units';
+import { settleAgent } from '@/db/repos/mfsRepo';
 
 const card = 'overflow-hidden rounded-xl border border-line bg-surface shadow-card';
 const th = 'px-4 py-2 text-left text-sm font-medium text-muted first:pl-6 last:pr-6';
@@ -126,16 +127,25 @@ function MoneyForm({
         if (bad) return;
         void save(
           () =>
-            mode === 'pay'
-              ? payCompany(ctx, { companyId: company.id, amount: paisa, method, note: fullNote })
-              : mode === 'receive'
-                ? receiveFromCompany(ctx, {
-                    companyId: company.id,
-                    amount: paisa,
-                    method,
-                    note: fullNote,
-                  })
-                : addOpeningPayable(ctx, company.id, paisa),
+            // A mobile-banking distributor is settled from the mobile-banking drawer.
+            company.mfs_provider && mode !== 'opening'
+              ? settleAgent(ctx, {
+                  companyId: company.id,
+                  srId,
+                  amount: paisa,
+                  direction: mode === 'pay' ? 'pay' : 'receive',
+                  note,
+                })
+              : mode === 'pay'
+                ? payCompany(ctx, { companyId: company.id, amount: paisa, method, note: fullNote })
+                : mode === 'receive'
+                  ? receiveFromCompany(ctx, {
+                      companyId: company.id,
+                      amount: paisa,
+                      method,
+                      note: fullNote,
+                    })
+                  : addOpeningPayable(ctx, company.id, paisa),
           mode === 'pay'
             ? 'payable.paid'
             : mode === 'receive'
@@ -174,9 +184,11 @@ function MoneyForm({
           <>
             <SelectField
               label={t('term.payment')}
-              value={method}
+              disabled={!!company.mfs_provider}
+              value={company.mfs_provider ? 'mfs_cash' : method}
               onChange={(e) => setMethod(e.target.value as PaymentMethod)}
             >
+              {company.mfs_provider && <option value="mfs_cash">{t('payMethod.mfs_cash')}</option>}
               {METHODS.map((m) => (
                 <option key={m} value={m}>
                   {t(`payMethod.${m}`)}
@@ -286,9 +298,13 @@ export function LedgerTab({ company }: { company: CompanyListRow }) {
                   </td>
                   <td className={td}>
                     {t(
-                      row.entry_type === 'payment' && row.amount > 0
-                        ? 'supplierType.refund'
-                        : `supplierType.${row.entry_type}`,
+                      row.ref_type === 'recharge_txn'
+                        ? `supplierType.recharge_${row.entry_type}`
+                        : row.ref_type === 'mfs_txn' && row.entry_type !== 'payment'
+                          ? `supplierType.mfs_${row.entry_type}`
+                          : row.entry_type === 'payment' && row.amount > 0
+                            ? 'supplierType.refund'
+                            : `supplierType.${row.entry_type}`,
                     )}
                     {row.ref_type === 'purchase' && row.ref_id && (
                       <Link

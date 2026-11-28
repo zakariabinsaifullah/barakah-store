@@ -41,10 +41,14 @@ function VoidDialog({ detail, onClose }: { detail: SaleDetail; onClose: () => vo
   const { ctx } = useApp();
   const { save, saving } = useSave();
   const [reason, setReason] = useState('');
+  // Second layer: the word has to be typed before the sale can be cancelled.
+  const [typed, setTyped] = useState('');
+  const matches = ['DELETE', 'ডিলিট'].includes(typed.trim().toUpperCase());
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (!matches) return;
         void save(() => voidSale(ctx, detail.sale.id, reason), 'sales.voided').then(
           (ok) => ok && onClose(),
         );
@@ -57,11 +61,20 @@ function VoidDialog({ detail, onClose }: { detail: SaleDetail; onClose: () => vo
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />
+      <TextField
+        className="mt-4"
+        label={t('delete.typeLabel')}
+        hint={t('delete.typeHelp')}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        placeholder="DELETE"
+        spellCheck={false}
+      />
       <FormActions>
         <Button variant="outline" onClick={onClose}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" variant="danger" disabled={saving}>
+        <Button type="submit" variant="danger" disabled={saving || !matches}>
           {t('sales.voidConfirm')}
         </Button>
       </FormActions>

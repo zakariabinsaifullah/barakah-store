@@ -17,6 +17,10 @@ import { type CompanyGroup, type CompanyListRow, listCompanies } from '@/db/repo
 import { withDigits } from '@/domain/digits';
 import { CompanyFormDialog } from './CompanyForm';
 import { PayCompanyDialog } from './CompanyTabs';
+import { PhoneNumber } from '@/components/PhoneQr';
+import type { MfsProvider } from '@/db/repos/mfsRepo';
+import { ProviderDot } from '../mfs/shared';
+import { OperatorName } from '../recharge/shared';
 
 export function CompaniesPage({ group }: { group: CompanyGroup }) {
   const { t } = useTranslation();
@@ -49,6 +53,37 @@ export function CompaniesPage({ group }: { group: CompanyGroup }) {
         </div>
       ),
     },
+    // Mobile-banking companies: which service (bKash, Nagad, Upay, …) each one is.
+    ...(group === 'mfs'
+      ? [
+          {
+            key: 'provider',
+            header: t('mfs.providerLabel'),
+            width: '1.2fr',
+            render: (c: CompanyListRow) =>
+              c.mfs_provider ? (
+                <span className="inline-flex items-center gap-2">
+                  <ProviderDot provider={c.mfs_provider as MfsProvider} />
+                  {t(`mfs.provider.${c.mfs_provider}`, { defaultValue: c.mfs_provider })}
+                </span>
+              ) : (
+                '—'
+              ),
+          } satisfies Column<CompanyListRow>,
+        ]
+      : []),
+    // Recharge distributors: which operator each one supplies.
+    ...(group === 'recharge'
+      ? [
+          {
+            key: 'operator',
+            header: t('recharge.operatorLabel'),
+            width: '1.2fr',
+            render: (c: CompanyListRow) =>
+              c.recharge_operator ? <OperatorName operator={c.recharge_operator} /> : '—',
+          } satisfies Column<CompanyListRow>,
+        ]
+      : []),
     {
       key: 'srName',
       header: t('companies.srName'),
@@ -66,8 +101,17 @@ export function CompaniesPage({ group }: { group: CompanyGroup }) {
       width: '1.4fr',
       render: (c) =>
         c.sr_phones ? (
-          <span className="whitespace-pre-line tabular-nums">
-            {withDigits(c.sr_phones, settings.digits)}
+          // One line per SR, in the same order as the names beside it.
+          <span className="flex flex-col gap-0.5">
+            {c.sr_phones.split('\n').map((p, i) =>
+              p === '—' ? (
+                <span key={i} className="text-subtle">
+                  —
+                </span>
+              ) : (
+                <PhoneNumber key={i} phone={p} name={c.sr_names?.split('\n')[i] ?? c.name} />
+              ),
+            )}
           </span>
         ) : (
           <span className="text-subtle">—</span>
@@ -121,7 +165,15 @@ export function CompaniesPage({ group }: { group: CompanyGroup }) {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        title={t(group === 'medicine' ? 'companies.medicineTitle' : 'companies.varietyTitle')}
+        title={t(
+          group === 'medicine'
+            ? 'companies.medicineTitle'
+            : group === 'mfs'
+              ? 'companies.mfsTitle'
+              : group === 'recharge'
+                ? 'companies.rechargeTitle'
+                : 'companies.varietyTitle',
+        )}
         actions={
           <Button onClick={() => setAdding(true)}>
             <Plus className="size-5" aria-hidden />
@@ -162,7 +214,9 @@ export function CompaniesPage({ group }: { group: CompanyGroup }) {
         onOpenChange={(open) => !open && setPayingId(null)}
       />
       <CompanyFormDialog
-        defaultKind={group === 'medicine' ? 'pharma' : 'fmcg'}
+        defaultKind={group === 'medicine' ? 'pharma' : group === 'variety' ? 'fmcg' : 'other'}
+        mfs={group === 'mfs'}
+        recharge={group === 'recharge'}
         open={adding}
         onOpenChange={setAdding}
         onSaved={(id) => navigate(`/companies/${id}`)}

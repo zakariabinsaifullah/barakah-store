@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
 import { useSave } from '@/app/useSave';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -38,6 +37,7 @@ import { addDays, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
 import { paisaToInput, toPaisa } from '@/domain/money';
 import { cn } from '@/lib/cn';
+import { DeleteDialog } from '@/components/DeleteDialog';
 
 const TYPES: CashEntryType[] = ['expense', 'income', 'owner_withdraw', 'owner_deposit'];
 /** Suggested when the owner has typed no categories yet. */
@@ -184,8 +184,12 @@ export function CashPage() {
   const countedPaisa = counted.trim() ? toPaisa(counted) : null;
   const difference = countedPaisa !== null && cash ? countedPaisa - cash.closing : null;
 
-  const totalIn = f ? f.cashSales + f.dueCollected + f.income + f.ownerDeposit : 0;
-  const totalOut = f ? f.paidToCompanies + f.expenses + f.ownerWithdraw + f.refunds : 0;
+  const totalIn = f
+    ? f.cashSales + f.dueCollected + f.income + f.ownerDeposit + f.fromMfs + f.rechargeIn
+    : 0;
+  const totalOut = f
+    ? f.paidToCompanies + f.expenses + f.ownerWithdraw + f.refunds + f.toMfs + f.rechargeOut
+    : 0;
   const isToday = day === today;
 
   const stat = (
@@ -230,7 +234,7 @@ export function CashPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        title={t('term.cashBook')}
+        title={t('nav.cashShop')}
         actions={
           <>
             {/* Day picker: one day back, the date, one day forward, and back to today. */}
@@ -328,6 +332,8 @@ export function CashPage() {
                 {line(t('cash.dueCollected'), f?.dueCollected ?? 0, totalIn, 'bg-success')}
                 {line(t('cash.type.income'), f?.income ?? 0, totalIn, 'bg-success')}
                 {line(t('cash.type.owner_deposit'), f?.ownerDeposit ?? 0, totalIn, 'bg-success')}
+                {line(t('cash.rechargeIn'), f?.rechargeIn ?? 0, totalIn, 'bg-success')}
+                {line(t('cash.fromMfs'), f?.fromMfs ?? 0, totalIn, 'bg-success')}
               </ul>
             </section>
             <section className={card}>
@@ -340,6 +346,8 @@ export function CashPage() {
                 {line(t('cash.type.expense'), f?.expenses ?? 0, totalOut, 'bg-danger')}
                 {line(t('cash.type.owner_withdraw'), f?.ownerWithdraw ?? 0, totalOut, 'bg-danger')}
                 {line(t('cash.refunds'), f?.refunds ?? 0, totalOut, 'bg-danger')}
+                {line(t('cash.rechargeOut'), f?.rechargeOut ?? 0, totalOut, 'bg-danger')}
+                {line(t('cash.toMfs'), f?.toMfs ?? 0, totalOut, 'bg-danger')}
               </ul>
             </section>
           </div>
@@ -479,12 +487,12 @@ export function CashPage() {
       <FormDialog open={opening} onOpenChange={setOpening} title={t('cash.setOpening')}>
         {opening && <OpeningForm day={day} onClose={() => setOpening(false)} />}
       </FormDialog>
-      <ConfirmDialog
+      <DeleteDialog
         open={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}
         title={t('cash.removeTitle')}
+        name={removing?.category}
         description={t('cash.removeBody', { name: removing?.category ?? '' })}
-        danger
         onConfirm={() => {
           if (removing) void save(() => removeCashEntry(ctx, removing.id), 'common.deleted');
         }}

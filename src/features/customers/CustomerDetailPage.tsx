@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { CalendarClock, HandCoins, MessageCircle, Pencil, Phone, Star } from 'lucide-react';
+import { CalendarClock, HandCoins, MessageCircle, Pencil, Phone, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
@@ -26,6 +26,11 @@ import { formatTaka, paisaToInput, toPaisa } from '@/domain/money';
 import { telLink, whatsappLink } from '@/domain/phone';
 import { cn } from '@/lib/cn';
 import { CustomerFormDialog } from './CustomerForm';
+import { PhoneQr } from '@/components/PhoneQr';
+import { CustomerMfsSection } from '@/features/mfs/MfsExtras';
+import { DeleteDialog } from '@/components/DeleteDialog';
+import { deleteCustomer } from '@/db/repos/deleteRepo';
+import { CustomerRechargeSection } from '@/features/recharge/RechargeExtras';
 
 const METHODS: PaymentMethod[] = ['cash', 'bkash', 'nagad', 'rocket'];
 const th = 'px-4 py-2 text-left text-sm font-medium text-muted first:pl-6 last:pr-6';
@@ -172,6 +177,9 @@ export function CustomerDetailPage() {
   const sale = useSaleSettings();
   const shop = useShop();
   const [dialog, setDialog] = useState<'pay' | 'promise' | 'edit' | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { save: saveDelete } = useSave();
+  const navigateAway = useNavigate();
 
   const { data: customer, isPending } = useQuery({
     queryKey: ['customer', id],
@@ -227,6 +235,11 @@ export function CustomerDetailPage() {
           <>
             {customer.phone && (
               <>
+                <PhoneQr
+                  phone={customer.phone}
+                  name={customer.name}
+                  className="size-10 rounded-lg"
+                />
                 <Button variant="outline" onClick={() => open(telLink(customer.phone as string))}>
                   <Phone className="size-4" aria-hidden />
                   {t('ledger.call')}
@@ -244,7 +257,23 @@ export function CustomerDetailPage() {
               <Pencil className="size-4" aria-hidden />
               {t('common.edit')}
             </Button>
+            <Button variant="outline" className="text-danger" onClick={() => setDeleting(true)}>
+              <Trash2 className="size-4" aria-hidden />
+              {t('common.delete')}
+            </Button>
           </>
+        }
+      />
+      <DeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('delete.customerTitle')}
+        name={customer.name}
+        description={t('delete.customerBody')}
+        onConfirm={() =>
+          void saveDelete(() => deleteCustomer(ctx, customer.id), 'common.deleted').then(
+            (ok) => ok && navigateAway('/customers'),
+          )
         }
       />
 
@@ -343,7 +372,13 @@ export function CustomerDetailPage() {
                     <DateText date={dhakaDateOf(row.entry_at)} />
                   </td>
                   <td className={td}>
-                    {t(`ledgerType.${row.entry_type}`)}
+                    {t(
+                      row.ref_type === 'recharge_txn'
+                        ? 'ledgerType.recharge'
+                        : row.ref_type === 'mfs_txn'
+                          ? 'ledgerType.mfs'
+                          : `ledgerType.${row.entry_type}`,
+                    )}
                     {row.invoice_no && row.ref_id && (
                       <Link
                         to={`/sales/${row.ref_id}`}
@@ -374,6 +409,9 @@ export function CustomerDetailPage() {
           </table>
         )}
       </section>
+
+      <CustomerMfsSection customerId={customer.id} />
+      <CustomerRechargeSection customerId={customer.id} />
 
       <FormDialog
         open={dialog === 'pay'}

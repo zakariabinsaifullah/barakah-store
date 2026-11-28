@@ -37,6 +37,7 @@ import { UpdateChip } from '@/features/update/UpdateChip';
 import { NoticeTicker } from './NoticeTicker';
 import { useSettings } from './settingsContext';
 import { TopStrip } from './TopStrip';
+import { BridgeRunner, InboxChip } from '@/bridge/BridgeParts';
 
 const itemClass = (active: boolean) =>
   cn(
@@ -180,7 +181,7 @@ function BackupChip() {
     <button
       type="button"
       disabled={busy}
-      onClick={() => (state.dir ? void run() : navigate('/settings'))}
+      onClick={() => (state.dir ? void run() : navigate('/settings?tab=backup'))}
       title={t(state.dir ? 'backup.now' : 'backup.setUp')}
       className={cn(
         'inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors hover:bg-raised',
@@ -319,7 +320,7 @@ function SyncChip() {
   return (
     <button
       type="button"
-      onClick={() => (ready ? void currentSyncManager()?.syncNow() : navigate('/settings'))}
+      onClick={() => (ready ? void currentSyncManager()?.syncNow() : navigate('/settings?tab=backup'))}
       title={t(ready ? 'term.syncNow' : 'topbar.syncOffHelp')}
       className={cn(
         'inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors hover:bg-raised',
@@ -358,6 +359,7 @@ function Topbar() {
       <div className="flex min-w-0 flex-1 justify-start">
         <NoticeTicker />
       </div>
+      <InboxChip />
       <UpdateChip />
       <BackupChip />
       <AlertBell />
@@ -422,6 +424,7 @@ export function Layout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
           <main className="min-h-0 flex-1 overflow-y-auto p-6">
+            <BridgeRunner />
             <Outlet />
           </main>
         </div>

@@ -1,0 +1,430 @@
+import { useQuery } from '@tanstack/react-query';
+import { ArrowDownLeft, ArrowUpRight, Save, Send, Smartphone } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useApp } from '@/app/appContext';
+import { useSettings } from '@/app/settingsContext';
+import { useSave } from '@/app/useSave';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { EmptyState } from '@/components/EmptyState';
+import { PageHeader } from '@/components/PageHeader';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/field';
+import { MoneyText } from '@/components/values';
+import type { CustomerListRow } from '@/db/repos/customersRepo';
+import {
+  getMfsLimits,
+  listMfsAccounts,
+  listMfsTxns,
+  mfsCashBalance,
+  mfsCommission,
+  mfsDayTotalForPhone,
+  type MfsCustomerType,
+  mfsEffect,
+  recordMfsTxn,
+} from '@/db/repos/mfsRepo';
+import { todayDhaka } from '@/domain/dates';
+import { withDigits } from '@/domain/digits';
+import { toPaisa } from '@/domain/money';
+import { normalisePhone } from '@/domain/phone';
+import { cn } from '@/lib/cn';
+import { CustomerPicker } from '../sales/CustomerPicker';
+import { AccountName, card, ProviderDot } from './shared';
+import type { MfsPrefill } from '@/bridge/InboxPage';
+import { setInboxStatus } from '@/db/repos/bridgeRepo';
+
+const TYPE_LOOK: Record<MfsCustomerType, [typeof Send, string]> = {
+  cash_in: [ArrowDownLeft, 'text-success'],
+  cash_out: [ArrowUpRight, 'text-danger'],
+  send_money: [Send, 'text-accent'],
+};
+
+/** "নতুন লেনদেন": cash in, cash out or send money for a customer, built for the keyboard. */
+export function MfsTxnPage() {
+  const { t } = useTranslation();
+  const { ctx } = useApp();
+  const { settings } = useSettings();
+  const { save, saving } = useSave();
+  const today = todayDhaka();
+  const phoneRef = useRef<HTMLInputElement>(null);
+
+  const { data: accounts = [], isFetched } = useQuery({
+    queryKey: ['mfs', 'accounts'],
+    queryFn: () => listMfsAccounts(ctx.db),
+  });
+  const { data: drawer = 0 } = useQuery({
+    queryKey: ['mfs', 'cash'],
+    queryFn: () => mfsCashBalance(ctx.db),
+  });
+  const { data: recent = [] } = useQuery({
+    queryKey: ['mfs', 'txns', 'recent', today],
+    queryFn: () => listMfsTxns(ctx.db, { from: today, to: today, limit: 8 }),
+  });
+
+  // Opened from the SMS inbox: the boxes start with what the message seems to say.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const prefill = (location.state as { prefill?: MfsPrefill } | null)?.prefill;
+  const [accountId, setAccountId] = useState('');
+  const [type, setType] = useState<MfsCustomerType>(prefill?.type ?? 'cash_in');
+  const [customer, setCustomer] = useState<CustomerListRow | null>(null);
+  const [phone, setPhone] = useState(prefill?.phone ?? '');
+  const [amount, setAmount] = useState(prefill?.amount ? String(prefill.amount / 100) : '');
+  const [charge, setCharge] = useState('');
+  const [fee, setFee] = useState('');
+  const [due, setDue] = useState('');
+  const [trxId, setTrxId] = useState(prefill?.trxId ?? '');
+  const [note, setNote] = useState('');
+  const [confirmLow, setConfirmLow] = useState(false);
+  const number = normalisePhone(phone);
+  const { data: limits } = useQuery({
+    queryKey: ['mfs', 'limits'],
+    queryFn: () => getMfsLimits(ctx.db),
+  });
+  const { data: doneToday } = useQuery({
+    queryKey: ['mfs', 'txns', 'phone', number, today],
+    queryFn: () => mfsDayTotalForPhone(ctx.db, number ?? '', today),
+    enabled: !!number,
+  });
+
+  const account =
+    accounts.find((a) => a.id === accountId) ??
+    accounts.find((a) => a.provider === prefill?.provider) ??
+    accounts[0];
+  // Send money needs a personal account; fall back to cash in when the wallet changes.
+  const types: MfsCustomerType[] =
+    account?.account_type === 'personal'
+      ? ['cash_in', 'cash_out', 'send_money']
+      : ['cash_in', 'cash_out'];
+  const kind = types.includes(type) ? type : 'cash_in';
+  useEffect(() => {
+    if (customer?.phone) setPhone(customer.phone);
+  }, [customer]);
+
+  const money = (text: string) => (text.trim() ? toPaisa(text) : 0);
+  const a = toPaisa(amount);
+  const c = money(charge);
+  const f = kind === 'send_money' ? money(fee) : 0;
+  const d = kind === 'cash_out' ? 0 : money(due);
+  const bad = a === null || a <= 0 || c === null || f === null || d === null;
+  const dueTooMuch = !bad && (d as number) > (a as number) + (c as number);
+  const dueNoCustomer = !bad && (d as number) > 0 && !customer;
+  const effect = bad
+    ? null
+    : mfsEffect(kind, a as number, { charge: c as number, fee: f as number, due: d as number });
+  const lowWallet = !!account && !!effect && account.balance + effect.wallet < 0;
+  const canSave = !!account && !bad && !dueTooMuch && !dueNoCustomer && !saving;
+  // A warning only: the provider's own limit is what really applies.
+  const limit = kind === 'cash_out' ? (limits?.cashOut ?? 0) : (limits?.cashIn ?? 0);
+  const already =
+    number && doneToday ? (kind === 'cash_out' ? doneToday.cashOut : doneToday.cashIn) : 0;
+  const overLimit = limit > 0 && !bad && already + (a as number) > limit;
+
+  const submit = (allowLowWallet = false) => {
+    if (!account || !canSave) return;
+    if (lowWallet && !allowLowWallet) {
+      setConfirmLow(true);
+      return;
+    }
+    void save(
+      () =>
+        recordMfsTxn(ctx, {
+          accountId: account.id,
+          type: kind,
+          amount: a as number,
+          charge: c as number,
+          fee: f as number,
+          due: d as number,
+          customerId: customer?.id ?? null,
+          customerPhone: phone,
+          trxId,
+          note,
+          allowLowWallet,
+        }),
+      'mfs.saved',
+    ).then((ok) => {
+      if (!ok) return;
+      if (prefill) {
+        // The message has been dealt with; go back for the next one.
+        void setInboxStatus(ctx.db, prefill.inboxId, 'done').then(() => navigate('/mfs/inbox'));
+        return;
+      }
+      // Ready for the next customer: keep the wallet and the type, clear the rest.
+      setCustomer(null);
+      setPhone('');
+      setAmount('');
+      setCharge('');
+      setFee('');
+      setDue('');
+      setTrxId('');
+      setNote('');
+      phoneRef.current?.focus();
+    });
+  };
+
+  if (isFetched && accounts.length === 0) {
+    return (
+      <div>
+        <PageHeader title={t('nav.mfsNew')} />
+        <EmptyState
+          icon={Smartphone}
+          title={t('mfs.noAccounts')}
+          help={t('mfs.noAccountsHelp')}
+          action={
+            <NavLink to="/mfs/wallets" className="font-medium text-accent underline">
+              {t('nav.mfsWallets')}
+            </NavLink>
+          }
+        />
+      </div>
+    );
+  }
+
+  const line = (label: string, value: number, tone = '') => (
+    <div className="flex items-center justify-between gap-3 py-1.5">
+      <dt className="text-muted">{label}</dt>
+      <dd>
+        <MoneyText paisa={value} className={cn('font-medium tabular-nums', tone)} />
+      </dd>
+    </div>
+  );
+  const signed = (v: number) => (v > 0 ? 'text-success' : v < 0 ? 'text-danger' : '');
+
+  return (
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.mfsNew')} />
+      {prefill && (
+        <p className="mb-3 rounded-lg border border-accent/40 bg-accent/10 px-4 py-2.5 text-accent">
+          {t('bridge.fromSms')}
+        </p>
+      )}
+      <form
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="flex min-h-0 flex-col gap-4">
+          <section className={cn(card, 'p-5')}>
+            <p className="mb-2 text-sm font-medium text-muted">{t('mfs.wallet')}</p>
+            <div role="group" className="flex flex-wrap gap-2">
+              {accounts.map((acc) => (
+                <button
+                  key={acc.id}
+                  type="button"
+                  aria-pressed={acc.id === account?.id}
+                  onClick={() => setAccountId(acc.id)}
+                  className={cn(
+                    'rounded-xl border px-4 py-2 text-left transition-colors',
+                    acc.id === account?.id
+                      ? 'border-accent bg-selected'
+                      : 'border-line-strong hover:bg-raised',
+                  )}
+                >
+                  <AccountName account={acc} />
+                  <MoneyText paisa={acc.balance} className="block text-sm text-muted" />
+                </button>
+              ))}
+            </div>
+
+            <p className="mt-5 mb-2 text-sm font-medium text-muted">{t('mfs.type')}</p>
+            <div role="group" className="flex rounded-xl border border-line bg-raised p-1">
+              {types.map((value) => {
+                const [Icon, tone] = TYPE_LOOK[value];
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={kind === value}
+                    onClick={() => setType(value)}
+                    className={cn(
+                      'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg font-medium transition-colors',
+                      kind === value ? 'bg-surface shadow-card' : 'text-muted hover:text-ink',
+                    )}
+                  >
+                    <Icon className={cn('size-5', kind === value && tone)} aria-hidden />
+                    {t(`mfs.txn.${value}`)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <TextField
+                ref={phoneRef}
+                autoFocus
+                label={t('mfs.customerNumber')}
+                inputMode="numeric"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="01XXXXXXXXX"
+              />
+              <TextField
+                label={t('term.amount')}
+                required
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                error={amount.trim() && (a === null || a <= 0) ? 'errors.badAmount' : undefined}
+                className="[&_input]:text-lg [&_input]:font-semibold"
+              />
+              <TextField
+                label={t('mfs.trxId')}
+                value={trxId}
+                onChange={(e) => setTrxId(e.target.value)}
+                hint={t('mfs.trxIdHint')}
+              />
+              <TextField
+                label={t('mfs.charge')}
+                inputMode="decimal"
+                value={charge}
+                onChange={(e) => setCharge(e.target.value)}
+                error={c === null ? 'errors.badAmount' : undefined}
+                hint={t('mfs.chargeHint')}
+              />
+              {kind === 'send_money' && (
+                <TextField
+                  label={t('mfs.fee')}
+                  inputMode="decimal"
+                  value={fee}
+                  onChange={(e) => setFee(e.target.value)}
+                  error={f === null ? 'errors.badAmount' : undefined}
+                  hint={t('mfs.feeHint')}
+                />
+              )}
+              <TextField
+                className={kind === 'send_money' ? '' : 'col-span-2'}
+                label={t('common.note')}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          </section>
+
+          <section className={cn(card, 'flex min-h-40 flex-1 flex-col overflow-hidden')}>
+            <h2 className="flex items-center border-b border-line px-5 py-3 font-semibold">
+              <span className="flex-1">{t('mfs.todayRecent')}</span>
+              <NavLink to="/mfs/list" className="text-sm font-medium text-accent">
+                {t('nav.mfsList')}
+              </NavLink>
+            </h2>
+            {recent.length === 0 ? (
+              <p className="px-5 py-6 text-muted">{t('mfs.noneToday')}</p>
+            ) : (
+              <ul className="min-h-0 flex-1 overflow-y-auto">
+                {recent.map((r) => (
+                  <li
+                    key={r.id}
+                    className={cn(
+                      'flex items-center gap-3 border-b border-line px-5 py-2 last:border-b-0',
+                      r.voided && 'opacity-50',
+                    )}
+                  >
+                    <span className="w-14 text-sm text-muted tabular-nums">
+                      {withDigits(r.txn_at.slice(11, 16), settings.digits)}
+                    </span>
+                    {r.provider && <ProviderDot provider={r.provider} />}
+                    <span className="min-w-0 flex-1 truncate">
+                      {t(`mfs.txn.${r.txn_type}`)}
+                      {(r.customer_name || r.customer_phone) && (
+                        <span className="ml-2 text-muted">
+                          {r.customer_name ??
+                            withDigits(r.customer_phone as string, settings.digits)}
+                        </span>
+                      )}
+                    </span>
+                    {!!r.voided && <Badge tone="danger">{t('mfs.voided')}</Badge>}
+                    <MoneyText paisa={r.amount} className="font-medium" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <aside className={cn(card, 'flex flex-col p-5')}>
+          <p className="mb-1 text-sm font-medium text-muted">{t('term.customer')}</p>
+          <CustomerPicker value={customer} onChange={setCustomer} />
+          <p className="mt-1 text-sm text-subtle">{t('mfs.customerHint')}</p>
+
+          {kind !== 'cash_out' && (
+            <TextField
+              className="mt-4"
+              label={t('mfs.due')}
+              inputMode="decimal"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              error={
+                d === null
+                  ? 'errors.badAmount'
+                  : dueTooMuch
+                    ? 'errors.badAmount'
+                    : dueNoCustomer
+                      ? 'errors.mfsDueNeedsCustomer'
+                      : undefined
+              }
+              hint={t('mfs.dueHint')}
+            />
+          )}
+
+          <dl className="mt-5 border-t border-line pt-3">
+            {line(t('mfs.walletChange'), effect?.wallet ?? 0, signed(effect?.wallet ?? 0))}
+            {line(t('mfs.cashChange'), effect?.cash ?? 0, signed(effect?.cash ?? 0))}
+            {account &&
+              effect &&
+              line(
+                t('mfs.walletAfter'),
+                account.balance + effect.wallet,
+                lowWallet ? 'text-danger' : '',
+              )}
+            {effect &&
+              line(
+                t('mfs.cashAfter'),
+                drawer + effect.cash,
+                drawer + effect.cash < 0 ? 'text-danger' : '',
+              )}
+            {account &&
+              !bad &&
+              mfsCommission(account, kind, a as number) > 0 &&
+              line(
+                t('mfs.commissionEst'),
+                mfsCommission(account, kind, a as number),
+                'text-success',
+              )}
+          </dl>
+          {lowWallet && (
+            <p className="mt-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+              {t('mfs.lowWallet')}
+            </p>
+          )}
+          {already > 0 && (
+            <p className="mt-2 text-sm text-muted">
+              {t('mfs.alreadyToday')} <MoneyText paisa={already} className="font-medium text-ink" />
+            </p>
+          )}
+          {overLimit && (
+            <p className="mt-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+              {t('mfs.overLimit')} <MoneyText paisa={limit} />
+            </p>
+          )}
+
+          <Button type="submit" className="mt-auto h-12 text-lg" disabled={!canSave}>
+            <Save className="size-5" aria-hidden />
+            {t('common.save')}
+          </Button>
+        </aside>
+      </form>
+
+      <ConfirmDialog
+        open={confirmLow}
+        onOpenChange={setConfirmLow}
+        title={t('mfs.lowWalletTitle')}
+        description={t('mfs.lowWalletBody')}
+        onConfirm={() => submit(true)}
+      />
+    </div>
+  );
+}

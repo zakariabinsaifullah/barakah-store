@@ -19,7 +19,9 @@ import {
   topProducts,
   type Units,
 } from '@/db/repos/reportsRepo';
+import { mfsRegister, mfsReport } from '@/db/repos/mfsRepo';
 import { listCompanyReturns } from '@/db/repos/purchasesRepo';
+import { rechargeRegister, rechargeReport } from '@/db/repos/rechargeRepo';
 import { dhakaDateOf, type Ymd } from '@/domain/dates';
 
 export interface Fmt {
@@ -229,6 +231,180 @@ export const REPORTS: ReportDef[] = [
         align: 'right',
         cell: (r, f) => f.money(r.value),
         total: sum((r) => r.value),
+      },
+    ],
+  }),
+  def({
+    id: 'mfs',
+    title: 'reports.mfs',
+    range: true,
+    modes: [
+      ['day', 'reports.byDay'],
+      ['month', 'reports.byMonth'],
+      ['provider', 'reports.byProvider'],
+    ],
+    load: (db, range, _today, mode) => mfsReport(db, range, mode as 'day' | 'month' | 'provider'),
+    columns: [
+      {
+        header: 'reports.period',
+        cell: (r, f) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(r.label)
+            ? f.date(r.label)
+            : /^[a-z]+$/.test(r.label)
+              ? f.t(`mfs.provider.${r.label}`)
+              : f.text(r.label),
+        total: (_r, f) => f.t('term.total'),
+      },
+      {
+        header: 'reports.count',
+        align: 'right',
+        cell: (r, f) => f.num(r.count),
+        total: (rows, f) => f.num(rows.reduce((s, r) => s + r.count, 0)),
+      },
+      {
+        header: 'mfs.txn.cash_in',
+        align: 'right',
+        cell: (r, f) => f.money(r.cashIn),
+        total: sum((r) => r.cashIn),
+      },
+      {
+        header: 'mfs.txn.cash_out',
+        align: 'right',
+        cell: (r, f) => f.money(r.cashOut),
+        total: sum((r) => r.cashOut),
+      },
+      {
+        header: 'mfs.txn.send_money',
+        align: 'right',
+        cell: (r, f) => f.money(r.sendMoney),
+        total: sum((r) => r.sendMoney),
+      },
+      {
+        header: 'mfs.earned',
+        align: 'right',
+        cell: (r, f) => f.money(r.earned),
+        total: sum((r) => r.earned),
+      },
+      {
+        header: 'reports.commissionGot',
+        align: 'right',
+        cell: (r, f) => f.money(r.commission),
+        total: sum((r) => r.commission),
+      },
+    ],
+  }),
+  def({
+    id: 'mfsRegister',
+    title: 'reports.mfsRegister',
+    range: true,
+    load: (db, range) => mfsRegister(db, range),
+    columns: [
+      {
+        header: 'common.date',
+        cell: (r, f) => `${f.date(dhakaDateOf(r.txn_at))} ${f.text(r.txn_at.slice(11, 16))}`,
+        total: (_r, f) => f.t('term.total'),
+      },
+      {
+        header: 'mfs.providerLabel',
+        cell: (r, f) => (r.provider ? f.t(`mfs.provider.${r.provider}`) : '—'),
+      },
+      { header: 'mfs.type', cell: (r, f) => f.t(`mfs.txn.${r.txn_type}`) },
+      {
+        header: 'mfs.customerNumber',
+        cell: (r, f) => (r.customer_phone ? f.text(r.customer_phone) : '—'),
+      },
+      { header: 'term.customer', cell: (r) => r.customer_name ?? '—' },
+      { header: 'mfs.trxId', cell: (r) => r.trx_id ?? '—' },
+      {
+        header: 'term.amount',
+        align: 'right',
+        cell: (r, f) => f.money(r.amount),
+        total: sum((r) => r.amount),
+      },
+    ],
+  }),
+  def({
+    id: 'recharge',
+    title: 'reports.recharge',
+    range: true,
+    modes: [
+      ['day', 'reports.byDay'],
+      ['month', 'reports.byMonth'],
+      ['operator', 'reports.byOperator'],
+    ],
+    load: (db, range, _today, mode) =>
+      rechargeReport(db, range, mode as 'day' | 'month' | 'operator'),
+    columns: [
+      {
+        header: 'reports.period',
+        cell: (r, f) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(r.label)
+            ? f.date(r.label)
+            : /^[a-z]+$/.test(r.label)
+              ? f.t(`recharge.operator.${r.label}`)
+              : f.text(r.label),
+        total: (_r, f) => f.t('term.total'),
+      },
+      {
+        header: 'recharge.count',
+        align: 'right',
+        cell: (r, f) => f.num(r.count),
+        total: (rows, f) => f.num(rows.reduce((s, r) => s + r.count, 0)),
+      },
+      {
+        header: 'recharge.total',
+        align: 'right',
+        cell: (r, f) => f.money(r.recharged),
+        total: sum((r) => r.recharged),
+      },
+      {
+        header: 'mfs.earned',
+        align: 'right',
+        cell: (r, f) => f.money(r.earned),
+        total: sum((r) => r.earned),
+      },
+      {
+        header: 'recharge.loadBought',
+        align: 'right',
+        cell: (r, f) => f.money(r.loadBought),
+        total: sum((r) => r.loadBought),
+      },
+      {
+        header: 'recharge.costLabel',
+        align: 'right',
+        cell: (r, f) => f.money(r.loadCost),
+        total: sum((r) => r.loadCost),
+      },
+    ],
+  }),
+  def({
+    id: 'rechargeRegister',
+    title: 'reports.rechargeRegister',
+    range: true,
+    load: (db, range) => rechargeRegister(db, range),
+    columns: [
+      {
+        header: 'common.date',
+        cell: (r, f) => `${f.date(dhakaDateOf(r.txn_at))} ${f.text(r.txn_at.slice(11, 16))}`,
+        total: (_r, f) => f.t('term.total'),
+      },
+      { header: 'recharge.operatorLabel', cell: (r, f) => f.t(`recharge.operator.${r.operator}`) },
+      {
+        header: 'recharge.number',
+        cell: (r, f) => (r.customer_phone ? f.text(r.customer_phone) : '—'),
+      },
+      { header: 'term.customer', cell: (r) => r.customer_name ?? '—' },
+      {
+        header: 'term.amount',
+        align: 'right',
+        cell: (r, f) => f.money(r.amount),
+        total: sum((r) => r.amount),
+      },
+      {
+        header: 'term.due',
+        align: 'right',
+        cell: (r, f) => f.money(r.due_amount),
+        total: sum((r) => r.due_amount),
       },
     ],
   }),

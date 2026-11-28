@@ -50,6 +50,10 @@ export interface CompanyRow extends SyncCols {
   note: string | null;
   is_active: 0 | 1;
   search_text: string;
+  /** Set for a mobile-banking distributor: 'bkash' | 'nagad' | 'rocket' | 'other'. */
+  mfs_provider: string | null;
+  /** Set for a recharge (Flexiload) distributor: 'gp' | 'robi' | 'airtel' | … */
+  recharge_operator: string | null;
 }
 
 export interface SrRow extends SyncCols {

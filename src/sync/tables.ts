@@ -17,6 +17,10 @@ export const SYNCED_TABLES = [
   'supplier_ledger',
   'cash_entries',
   'licenses',
+  'mfs_accounts',
+  'mfs_transactions',
+  'recharge_accounts',
+  'recharge_transactions',
 ] as const;
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
@@ -26,6 +30,8 @@ export const APPEND_ONLY_TABLES: readonly SyncedTable[] = [
   'stock_movements',
   'customer_ledger',
   'supplier_ledger',
+  'mfs_transactions',
+  'recharge_transactions',
 ];
 
 export function isSyncedTable(name: string): name is SyncedTable {

@@ -841,6 +841,100 @@ Multi-shop, employee roles/permissions, VAT invoices, SMS gateway, online orderi
 
 ---
 
+## 17. Mobile banking service (bKash, Nagad, Rocket) — added 2026-11-28
+
+The shop also works as a mobile-banking agent. Flexiload (mobile recharge) is a separate service with its own plan later; do not build it here.
+
+**Owner's decisions**
+- Both **agent** and **personal** accounts. Send money is only possible from a personal account.
+- One shop number is normally used for every account; a new wallet's number is pre-filled with it.
+- A **separate cash drawer** for mobile banking. "ক্যাশ হিসাব" has three sub-menus: দোকানের ক্যাশ · মোবাইল ব্যাংকিং ক্যাশ · মোট ক্যাশ.
+- Customers may be given credit; the providers' agents (DSR) may give float on credit.
+
+**Model** (migration `0006_mfs.sql`)
+- `mfs_accounts` (synced master): one wallet = provider + account type + number, with commission rates (paisa per ৳1,000) and an optional low-balance level.
+- `mfs_transactions` (synced, **append-only**): each row says how the wallet (`wallet_delta`) and the mobile-banking drawer (`cash_delta`) changed. Types: `cash_in`, `cash_out`, `send_money`, `b2b_buy`, `b2b_return`, `commission`, `adjustment`, `transfer`.
+- Balances are sums (`v_mfs_wallet_balance`; the drawer is `SUM(cash_delta)`), never stored. A mistake is cancelled by a reversal row (`void_of`); nothing is edited.
+
+| Transaction | Wallet | Mobile-banking drawer |
+|---|---|---|
+| ক্যাশ ইন | − amount | + amount + charge − due |
+| ক্যাশ আউট | + amount | − amount + charge |
+| সেন্ড মানি (personal) | − (amount + provider fee) | + amount + charge − due |
+| কমিশন | + amount | — |
+| ব্যালেন্স মিলান / ক্যাশ মিলান | ± difference | ± difference |
+| ক্যাশ স্থানান্তর | — | ± amount (the shop drawer moves the opposite way) |
+
+- **Customer credit:** the unpaid part is a `customer_ledger` row (`adjustment`, `ref_type = 'mfs_txn'`), so it joins the customer's ordinary বাকি and is collected with "বাকি জমা". That collection lands in the **shop** drawer; move it with a cash transfer if the notes are kept apart.
+- **Transfers** between the drawers are one `mfs_transactions` row; `cashFlow` reads it as `fromMfs` / `toMfs` for the shop drawer.
+- The wallet may not go below zero unless the owner confirms (the app's balance can lag behind the real one until "ব্যালেন্স মিলান").
+
+**Steps**
+1. **Wallets and transactions** — accounts, new-transaction screen, list with totals and cancel, wallets page (match balance, add commission), the three cash sub-menus. *(built)*
+2. **Agents and float** — the providers' distributors as companies and their DSRs as SRs; buying and returning e-money, on cash or credit, through the existing payable ledger and statements. *(built: migration `0007_mfs_agents.sql`; a distributor is a company with `mfs_provider` set; later cash settlements use ledger method `mfs_cash` and the mobile-banking drawer)*
+3. **Control and earnings** — low-balance notices in the bell and ticker, dashboard card, per-customer daily limit warnings, reports (daily/monthly per provider, commission estimated vs received, the register), customer page tab. *(built; the limit is a per-computer setting and only warns)*
+
+---
+
+## 18. Flexiload (mobile recharge) — added 2026-11-28
+
+The shop recharges customers' mobile numbers from its retailer balance with each operator. The owner asked for it to be designed and built on Claude's recommendation, without questions; the choices below are those recommendations.
+
+**Decisions**
+- **Operators:** গ্রামীণফোন, রবি, এয়ারটেল, বাংলালিংক, টেলিটক, অন্যান্য. The list lives in the app (`RECHARGE_OPERATORS`), not in a database CHECK.
+- **Cash goes to the shop drawer**, not to a third drawer. A recharge is a small retail sale; the mobile-banking drawer exists because that cash is float for other people's money. The shop cash book shows "ফ্লেক্সিলোড রিচার্জ থেকে" and "লোড কিনতে দেওয়া".
+- **Operator is guessed from the number** (017/013 GP, 018 Robi, 016 Airtel, 019/014 Banglalink, 015 Teletalk) and can always be changed, because numbers move between operators.
+- **Profit is the commission.** Each account has a rate (paisa per ৳1,000). A recharge records an estimated commission; buying load pre-fills "load received = cost + commission".
+- **Customer credit** joins the customer's ordinary বাকি (`customer_ledger`, `ref_type = 'recharge_txn'`).
+- **Distributors are companies** with `recharge_operator` set; their SRs bring the load. Load bought on credit goes on the ordinary payable ledger and is paid with the normal "টাকা পরিশোধ" (shop drawer).
+- Low balance only warns and asks; it never blocks (the app's count can lag the operator's).
+- Cancelling an entry reverses the app's figures only. The operator does not return a recharge; the dialog says so.
+
+**Model** (migration `0009_recharge.sql`)
+- `recharge_accounts` (synced master): operator, retailer number, rate, low-balance level.
+- `recharge_transactions` (synced, **append-only**): `recharge`, `buy`, `adjustment`; `balance_delta` (load) and `cash_delta` (shop drawer); reversal rows via `void_of`.
+- `v_recharge_balance`; `companies.recharge_operator`.
+
+| Entry | Load | Shop cash |
+|---|---|---|
+| রিচার্জ | − amount | + amount − due |
+| লোড কেনা | + load received | − paid now (rest is payable) |
+| ব্যালেন্স মিলান | ± difference | — |
+
+**Screens**
+- ফ্লেক্সিলোড → নতুন রিচার্জ (number, amount, quick amounts, the number's earlier recharges) · রিচার্জ লিস্ট (period totals, search, cancel) · ব্যালেন্স ও লোড কেনা (accounts, buy load, match balance, recent purchases).
+- কোম্পানি ও এসআর → ফ্লেক্সিলোড.
+- Dashboard card, low-balance alert (`rechargeLow`), customer-page section, two reports (by day / month / operator, and the register).
+
+---
+
+## 19. Phone bridge (optional) — added 2026-11-28
+
+A phone on the shop's own Wi-Fi can help with Flexiload and mobile banking. It is **off by default** and the app works fully without it.
+
+**The owner's rule: software reduces the work, a person takes the final action.**
+- The app never dials, never sends money, and never stores a PIN.
+- For a recharge, the phone only gets the code ready in its dialler; the shopkeeper checks it, adds the PIN and presses call.
+- For an SMS, the app only suggests what the message says; nothing is recorded until the shopkeeper opens it and saves.
+
+**How it works**
+- `src-tauri/src/bridge.rs`: a tiny HTTP server on the LAN (default port 17872), started only when the setting is on. Every address begins with `/b/<pairing code>`; anything else is refused. Nothing goes to the internet.
+- The phone needs **no app**: it opens the page in its browser (QR code in Settings). The page shows what is waiting to dial (`tel:` link) and has a box to paste an SMS.
+- `bridge_inbox` (migration `0010_phone_bridge.sql`, local, not synced): SMS texts waiting for a person; the same text is kept once.
+- `domain/smsParse.ts`: picks out provider, kind, amount, number, TrxID, balance when it recognises them. The wording belongs to the providers and changes, so it is a suggestion only.
+- `recharge_accounts.dial_template`: the shop's own recharge code with `{number}`, `{amount}`, `{pin}`. The code sent to the phone stops where `{pin}` begins.
+
+**Nothing has to be known up front**
+- Wallet and recharge account numbers are optional and can be added later; a typed number must be a valid mobile number, and a recharge account warns when the number's prefix belongs to another operator.
+- The dial code is optional per account; the form shows a sample of the filled code.
+- The phone is paired whenever it is ready; "ফোনে পরীক্ষা পাঠান" sends a harmless test item to verify the pairing.
+
+**Not built**
+- Reading SMS automatically needs a small Android app (the browser cannot read SMS). The server already accepts it (`POST /b/<code>/api/sms`). Until then: paste on the phone page or on the PC.
+- Fully automatic dialling: deliberately left out.
+
+---
+
 ## Appendix A — Glossary (bn / en). Use exactly these labels.
 
 | key | বাংলা (UI) | English |
@@ -879,6 +973,14 @@ Multi-shop, employee roles/permissions, VAT invoices, SMS gateway, online orderi
 | walkIn | নগদ কাস্টমার | Walk-in customer |
 | due | বাকি | Due |
 | receiveDue | বাকি জমা নিন | Receive due |
+| mfs | মোবাইল ব্যাংকিং | Mobile banking |
+| recharge | ফ্লেক্সিলোড | Flexiload |
+| rechargeNew / rechargeList | নতুন রিচার্জ / রিচার্জ লিস্ট | New recharge / Recharges |
+| buyLoad | লোড কিনুন | Buy load |
+| wallet | ওয়ালেট | Wallet |
+| cashIn / cashOut / sendMoney | ক্যাশ ইন / ক্যাশ আউট / সেন্ড মানি | Cash in / Cash out / Send money |
+| matchBalance | ব্যালেন্স মিলান | Match balance |
+| cashShop / cashMfs / cashTotal | দোকানের ক্যাশ / মোবাইল ব্যাংকিং ক্যাশ / মোট ক্যাশ | Shop cash / Mobile banking cash / Total cash |
 | payment | পেমেন্ট | Payment |
 | paid | জমা | Paid |
 | advance | অগ্রিম | Advance |

@@ -109,6 +109,24 @@ export async function listProducts(
   return db.query<ProductListRow>(sql, params);
 }
 
+/** How many products the dropdown on the sale and purchase screens lists without typing. */
+export const BROWSE_LIMIT = 300;
+
+/**
+ * The product dropdown before anything is typed: active products by name. On the purchase
+ * screen the chosen company's own products come first.
+ */
+export function browseProducts(
+  db: Db,
+  opts: { companyId?: string; limit?: number } = {},
+): Promise<ProductListRow[]> {
+  return db.query<ProductListRow>(
+    `${SELECT_SQL} AND p.is_active = 1
+     ORDER BY COALESCE(p.company_id = ?, 0) DESC, p.name COLLATE NOCASE LIMIT ?`,
+    [opts.companyId ?? null, opts.limit ?? BROWSE_LIMIT],
+  );
+}
+
 /** Sale-screen search across medicine and variety: active products, best matches first. */
 export async function searchProducts(
   db: Db,
