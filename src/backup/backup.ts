@@ -166,3 +166,11 @@ export async function exportCsvZip(destPath: string): Promise<BackupInfo> {
     throw e instanceof DbError ? e : new BackupError('failed');
   }
 }
+
+/**
+ * "অ্যাপ রিসেট": erases everything on this computer and leaves an empty app. Backup files and
+ * the cloud copy are not touched. The caller reloads the window afterwards.
+ */
+export async function resetApp(): Promise<void> {
+  await invoke<void>('db_reset');
+}

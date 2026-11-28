@@ -22,7 +22,8 @@ export const DEFAULT_DISPLAY: DisplaySettings = {
   fontSize: 15,
   digits: 'bn',
   theme: 'light',
-  hijriOffset: 0,
+  // The moon is sighted locally in Bangladesh, usually a day after the calculated calendar.
+  hijriOffset: -1,
 };
 
 export const FONT_CHOICES: FontChoice[] = ['noto-sans', 'hind-siliguri', 'noto-serif', 'system'];

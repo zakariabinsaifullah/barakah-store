@@ -320,7 +320,9 @@ function SyncChip() {
   return (
     <button
       type="button"
-      onClick={() => (ready ? void currentSyncManager()?.syncNow() : navigate('/settings?tab=backup'))}
+      onClick={() =>
+        ready ? void currentSyncManager()?.syncNow() : navigate('/settings?tab=backup')
+      }
       title={t(ready ? 'term.syncNow' : 'topbar.syncOffHelp')}
       className={cn(
         'inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors hover:bg-raised',

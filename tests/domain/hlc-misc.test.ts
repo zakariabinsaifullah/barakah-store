@@ -192,7 +192,7 @@ describe('settings and translations', () => {
       fontSize: 15,
       digits: 'bn',
       theme: 'light',
-      hijriOffset: 0,
+      hijriOffset: -1,
     });
     expect(
       parseDisplaySettings({
@@ -208,7 +208,7 @@ describe('settings and translations', () => {
       fontSize: 20,
       digits: 'en',
       theme: 'dark',
-      hijriOffset: 0,
+      hijriOffset: -1,
     });
     expect(parseDisplaySettings({ language: 'fr', font_size: '17' }).fontSize).toBe(15);
   });

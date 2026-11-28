@@ -353,3 +353,10 @@ Not checked: every screen (none opened in the app); sync of the two new tables a
 
 Tested: Rust test of the server (pairing code, pending list, SMS, done); Vitest for the SMS reader (with made-up messages), dial code, inbox storage, bridge settings, later-added numbers.
 Not checked: the server running inside the app, the phone page on a real phone, the `tel:` link on Android, Windows firewall prompt, real provider SMS wording. Automatic SMS reading (Android app) is not built.
+
+## Reset app (2026-11-28, owner's request; after 0.3.0)
+- [x] `db_reset` (Rust): closes the database, deletes the file and its sidecars, opens a new empty one. Backup files are not touched.
+- [x] Settings → অ্যাপ সম্পর্কে → "বিপজ্জনক এলাকা": three layers. (1) what will be erased, with counts; (2) backup-first choice and the word RESET typed; (3) PIN if one is set, a 10-second wait, then the final button.
+- [x] If the backup that was asked for fails, nothing is erased. Cloud sync is signed out and the phone bridge stopped before erasing; the cloud copy and other computers are left as they are.
+
+Tested: Rust test (data gone, schema back, writable). Not run in the app: it would erase the working data on this Mac.

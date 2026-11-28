@@ -354,6 +354,34 @@ pub async fn db_validate_backup(path: String) -> AppResult<BackupValidation> {
     validate(Path::new(&path))
 }
 
+/// "অ্যাপ রিসেট": erases every record on this computer. The database file is deleted and a new,
+/// empty one is created, so the app starts again from the setup wizard. Backup files are not
+/// touched, and nothing is kept behind: taking a backup first is the caller's choice.
+pub fn reset(state: &DbState) -> AppResult<()> {
+    let mut guard = state
+        .conn
+        .lock()
+        .map_err(|_| AppError::new("lock", "database lock poisoned"))?;
+    // Close the connection before touching the files.
+    *guard = None;
+    for path in [
+        state.db_path.clone(),
+        sidecar(&state.db_path, "-wal"),
+        sidecar(&state.db_path, "-shm"),
+    ] {
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+    }
+    *guard = Some(db::open(&state.db_path)?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn db_reset(state: State<'_, DbState>) -> AppResult<()> {
+    reset(&state)
+}
+
 #[tauri::command]
 pub async fn db_restore(state: State<'_, DbState>, path: String) -> AppResult<String> {
     restore(&state, Path::new(&path))
@@ -394,6 +422,23 @@ mod tests {
             .ok())
         })
         .unwrap()
+    }
+
+    #[test]
+    fn reset_leaves_an_empty_working_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = state_in(dir.path());
+        set(&state, "shop", "old");
+        reset(&state).unwrap();
+        // The data is gone, the schema is back, and the app can write again.
+        assert_eq!(get(&state, "shop"), None);
+        let migrations: i64 = db::with_conn(&state, |c| {
+            Ok(c.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))?)
+        })
+        .unwrap();
+        assert_eq!(migrations, db::MIGRATIONS.len() as i64);
+        set(&state, "shop", "new");
+        assert_eq!(get(&state, "shop").as_deref(), Some("new"));
     }
 
     #[test]

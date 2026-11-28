@@ -24,7 +24,8 @@ function Body({ startDir, onClose }: { startDir?: string | null; onClose: () => 
   const [info, setInfo] = useState<BackupValidation | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const word = t('restore.confirmWord');
+  // An English word in both languages: typing Bangla is slow on a shop PC.
+  const word = 'BACKUP';
   const num = (n: number) => withDigits(String(n), settings.digits);
 
   const choose = async () => {
@@ -121,7 +122,7 @@ function Body({ startDir, onClose }: { startDir?: string | null; onClose: () => 
         </Button>
         <Button
           variant="danger"
-          disabled={!info?.ok || typed.trim() !== word || busy}
+          disabled={!info?.ok || typed.trim().toUpperCase() !== word || busy}
           onClick={() => void restore()}
         >
           {t('restore.confirm')}

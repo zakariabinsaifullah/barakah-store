@@ -87,6 +87,7 @@ pub fn run() {
             backup::db_backup,
             backup::db_validate_backup,
             backup::db_restore,
+            backup::db_reset,
             backup::backup_list,
             backup::backup_prune,
             backup::db_export_csv,

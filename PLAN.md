@@ -818,6 +818,7 @@ Each phase ends with: green tests, builds, `PROGRESS.md` updated, Bangla summary
 |---|---|
 | Shop name (pre-filled in shop_profile & memo header) | Barakah Store · বারাকাহ স্টোর |
 | Default language / font / size / digits | বাংলা · Noto Serif Bengali · 15 px (মাঝারি) · বাংলা অঙ্ক |
+| Hijri date | Calculated calendar minus 1 day by default (local moon sighting); adjustable −2…+2 in Settings |
 | Currency | BDT only, symbol ৳, integer paisa |
 | Expiry warn days | 7 (danger list) and 30 (info list) |
 | Expired stock at POS | Hard block (setting can relax to "confirm") |

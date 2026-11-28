@@ -45,6 +45,7 @@ import { NotifyCard } from './NotifyCard';
 import { SaleSettingsCard, ShopCard } from './ShopSettings';
 import { MfsSettingsCard } from '../mfs/MfsExtras';
 import { BridgeCard } from '@/bridge/BridgeParts';
+import { ResetCard } from './ResetCard';
 
 const FONT_LABEL: Record<FontChoice, string> = {
   'noto-sans': 'settings.fontNotoSans',
@@ -361,6 +362,7 @@ export function SettingsPage() {
                   <dd className="break-all">{dataDir}</dd>
                 </dl>
               </Card>
+              <ResetCard />
             </>
           )}
         </div>
