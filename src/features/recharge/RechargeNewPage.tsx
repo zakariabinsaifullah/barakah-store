@@ -32,6 +32,7 @@ import { toast } from 'sonner';
 import { pushDial } from '@/bridge/bridge';
 import { useBridgeSettings } from '@/bridge/BridgeParts';
 import { buildDialCode } from '@/domain/smsParse';
+import { BigNumber, NumberCheckDialog } from '@/components/NumberSafety';
 
 /** Amounts customers ask for most, in taka. */
 const QUICK = [20, 50, 100, 200, 500, 1000];
@@ -64,6 +65,7 @@ export function RechargeNewPage() {
   // The account the shopkeeper picked by hand; until then it follows the number.
   const [picked, setPicked] = useState('');
   const [confirmLow, setConfirmLow] = useState(false);
+  const [checking, setChecking] = useState(false);
   const { data: bridge } = useBridgeSettings();
 
   const number = normalisePhone(phone);
@@ -85,8 +87,13 @@ export function RechargeNewPage() {
   const low = !!account && !bad && account.balance - (a as number) < 0;
   const canSave = !!account && !!number && !bad && !dueNoCustomer && !saving;
 
-  const submit = (allowLowBalance = false) => {
+  const submit = (allowLowBalance = false, checked = false) => {
     if (!account || !canSave) return;
+    // Always look at the number once more before the load goes out.
+    if (!checked) {
+      setChecking(true);
+      return;
+    }
     if (low && !allowLowBalance) {
       setConfirmLow(true);
       return;
@@ -191,6 +198,7 @@ export function RechargeNewPage() {
                 className="[&_input]:text-lg [&_input]:font-semibold"
               />
             </div>
+            <BigNumber phone={phone} className="mt-3" />
             <div
               role="group"
               aria-label={t('recharge.quick')}
@@ -384,8 +392,19 @@ export function RechargeNewPage() {
         onOpenChange={setConfirmLow}
         title={t('recharge.lowBalanceTitle')}
         description={t('recharge.lowBalanceBody')}
-        onConfirm={() => submit(true)}
+        onConfirm={() => submit(true, true)}
       />
+      {number && !bad && account && (
+        <NumberCheckDialog
+          open={checking}
+          onOpenChange={setChecking}
+          phone={number}
+          amount={a as number}
+          what={`${t('recharge.txn.recharge')} · ${t(`recharge.operator.${account.operator}`)}`}
+          service="recharge"
+          onConfirm={() => submit(false, true)}
+        />
+      )}
     </div>
   );
 }

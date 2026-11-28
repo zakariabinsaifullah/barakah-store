@@ -3,6 +3,7 @@ import { compareHlc, formatHlc, Hlc, parseHlc } from '@/domain/hlc';
 import { newId } from '@/domain/ids';
 import { formatQty, toBaseUnits } from '@/domain/qty';
 import { soundKeys, soundPattern, soundText } from '@/domain/phonetic';
+import { groupNumber, lastFour, spokenNumber } from '@/domain/numberSpeak';
 import { buildDialCode, isValidDialTemplate, parseSms } from '@/domain/smsParse';
 import { buildSearchText, likePattern, normaliseSearch } from '@/domain/search';
 import { parseDisplaySettings } from '@/config/settings';
@@ -181,6 +182,18 @@ describe('sms reading and dial codes', () => {
       code: '*123*01711111111*100#',
       needsPin: false,
     });
+  });
+});
+
+describe('showing and saying a number', () => {
+  it('groups the digits and spells them out one by one', () => {
+    expect(groupNumber('01712345678')).toEqual(['017', '1234', '5678']);
+    expect(groupNumber('0171')).toEqual(['017', '1']);
+    expect(spokenNumber('01712345678', 'en')).toBe(
+      'zero one seven, one two three four, five six seven eight',
+    );
+    expect(spokenNumber('01712345678', 'bn')).toBe('শূন্য এক সাত, এক দুই তিন চার, পাঁচ ছয় সাত আট');
+    expect(lastFour('01712345678')).toBe('5678');
   });
 });
 

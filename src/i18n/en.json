@@ -1427,5 +1427,22 @@
     "wrongPin": "The PIN is wrong. Nothing was erased.",
     "backupFailed": "The backup could not be taken, so nothing was erased. Check the backup folder and try again.",
     "failed": "The reset could not be completed. If anything was erased, close the app and open it again."
+  },
+  "numberCheck": {
+    "title": "Check the number",
+    "complete": "All 11 digits entered",
+    "digits": "{{have}} of {{need}} digits",
+    "sayAgain": "Say it again",
+    "voiceOn": "Turn on reading the number aloud",
+    "voiceOff": "Turn off reading the number aloud",
+    "known": "This number belongs to {{name}}",
+    "before": "Done {{count}} times before on this number",
+    "newBadge": "New number",
+    "newHelp": "Nothing has been sent to this number before.",
+    "repeat": "The same amount went to this number within the last 10 minutes. Check that it is not being done twice by mistake.",
+    "typeLast": "To be sure, type the last 4 digits of the number again",
+    "lastWrong": "It does not match: ask the customer for the number again",
+    "fix": "Something is wrong, go back",
+    "confirm": "Correct, save"
   }
 }

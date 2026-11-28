@@ -360,3 +360,12 @@ Not checked: the server running inside the app, the phone page on a real phone, 
 - [x] If the backup that was asked for fails, nothing is erased. Cloud sync is signed out and the phone bridge stopped before erasing; the cloud copy and other computers are left as they are.
 
 Tested: Rust test (data gone, schema back, writable). Not run in the app: it would erase the working data on this Mac.
+
+## Wrong-number protection for recharge, cash in and send money (2026-11-28; after 0.3.1)
+- [x] The number shown very large in three groups while typing, with a digit count.
+- [x] A check screen before saving: number in huge type, amount, what the shop knows about the number (customer name, times used before), read aloud digit by digit (computer's own voice; Bangla when a Bangla voice exists, else English; can be switched off).
+- [x] A number never used before: the last four digits must be typed again. The same amount to the same number within ten minutes: warned, and the four digits are asked again.
+- [x] Enter on the number moves to the amount; Enter on the check screen saves.
+- Cash in and send money now need a valid customer number.
+
+Tested (Vitest): grouping and spoken words, what is known about a number, repeat detection, the voice setting. Not checked: the screens in the app, and whether the voice works on the shop PC.

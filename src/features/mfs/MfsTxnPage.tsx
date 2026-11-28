@@ -34,6 +34,7 @@ import { CustomerPicker } from '../sales/CustomerPicker';
 import { AccountName, card, ProviderDot } from './shared';
 import type { MfsPrefill } from '@/bridge/InboxPage';
 import { setInboxStatus } from '@/db/repos/bridgeRepo';
+import { BigNumber, NumberCheckDialog } from '@/components/NumberSafety';
 
 const TYPE_LOOK: Record<MfsCustomerType, [typeof Send, string]> = {
   cash_in: [ArrowDownLeft, 'text-success'],
@@ -78,6 +79,8 @@ export function MfsTxnPage() {
   const [trxId, setTrxId] = useState(prefill?.trxId ?? '');
   const [note, setNote] = useState('');
   const [confirmLow, setConfirmLow] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
   const number = normalisePhone(phone);
   const { data: limits } = useQuery({
     queryKey: ['mfs', 'limits'],
@@ -115,15 +118,28 @@ export function MfsTxnPage() {
     ? null
     : mfsEffect(kind, a as number, { charge: c as number, fee: f as number, due: d as number });
   const lowWallet = !!account && !!effect && account.balance + effect.wallet < 0;
-  const canSave = !!account && !bad && !dueTooMuch && !dueNoCustomer && !saving;
+  // Cash in and send money go to the customer's number; a cash out comes from it.
+  const sendsMoney = kind !== 'cash_out' && !!number;
+  const canSave =
+    !!account &&
+    !bad &&
+    !dueTooMuch &&
+    !dueNoCustomer &&
+    !saving &&
+    (kind === 'cash_out' || !!number);
   // A warning only: the provider's own limit is what really applies.
   const limit = kind === 'cash_out' ? (limits?.cashOut ?? 0) : (limits?.cashIn ?? 0);
   const already =
     number && doneToday ? (kind === 'cash_out' ? doneToday.cashOut : doneToday.cashIn) : 0;
   const overLimit = limit > 0 && !bad && already + (a as number) > limit;
 
-  const submit = (allowLowWallet = false) => {
+  const submit = (allowLowWallet = false, checked = false) => {
     if (!account || !canSave) return;
+    // E-money is about to leave the wallet: look at the number once more first.
+    if (sendsMoney && !checked) {
+      setChecking(true);
+      return;
+    }
     if (lowWallet && !allowLowWallet) {
       setConfirmLow(true);
       return;
@@ -260,9 +276,20 @@ export function MfsTxnPage() {
                 inputMode="numeric"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter on a complete number moves on to the amount.
+                  if (e.key === 'Enter' && number && !amount.trim()) {
+                    e.preventDefault();
+                    amountRef.current?.focus();
+                  }
+                }}
+                required={kind !== 'cash_out'}
+                error={phone.trim().length >= 11 && !number ? 'errors.badPhone' : undefined}
                 placeholder="01XXXXXXXXX"
+                className="[&_input]:text-lg [&_input]:font-semibold [&_input]:tracking-wide"
               />
               <TextField
+                ref={amountRef}
                 label={t('term.amount')}
                 required
                 inputMode="decimal"
@@ -271,6 +298,7 @@ export function MfsTxnPage() {
                 error={amount.trim() && (a === null || a <= 0) ? 'errors.badAmount' : undefined}
                 className="[&_input]:text-lg [&_input]:font-semibold"
               />
+              {kind !== 'cash_out' && <BigNumber phone={phone} className="col-span-2" />}
               <TextField
                 label={t('mfs.trxId')}
                 value={trxId}
@@ -423,8 +451,19 @@ export function MfsTxnPage() {
         onOpenChange={setConfirmLow}
         title={t('mfs.lowWalletTitle')}
         description={t('mfs.lowWalletBody')}
-        onConfirm={() => submit(true)}
+        onConfirm={() => submit(true, true)}
       />
+      {number && !bad && account && (
+        <NumberCheckDialog
+          open={checking}
+          onOpenChange={setChecking}
+          phone={number}
+          amount={a as number}
+          what={`${t(`mfs.txn.${kind}`)} · ${t(`mfs.provider.${account.provider}`)}`}
+          service="mfs"
+          onConfirm={() => submit(false, true)}
+        />
+      )}
     </div>
   );
 }

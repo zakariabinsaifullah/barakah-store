@@ -15,6 +15,7 @@ import { createCompany, getCompany, listCompanies } from '@/db/repos/companiesRe
 import { createCustomer, getCustomer } from '@/db/repos/customersRepo';
 import { deleteRechargeAccount } from '@/db/repos/deleteRepo';
 import { ensureDevice } from '@/db/repos/deviceRepo';
+import { getSpeakNumbers, numberInfo, setSpeakNumbers } from '@/db/repos/numberCheckRepo';
 import { payCompany } from '@/db/repos/purchasesRepo';
 import {
   buyLoad,
@@ -316,5 +317,46 @@ describe('flexiload', () => {
       port: 18000,
       token: 'abcd2345efgh',
     });
+  });
+
+  it('knows a number: whose it is, how often it was used, and a repeat just now', async () => {
+    await setRechargeBalance(ctx, { accountId: gp, actual: 1_000_000 });
+    const info = (phone: string, amount: number) =>
+      numberInfo(db, { phone, amount, service: 'recharge' }, new Date('2026-11-28T08:05:00Z'));
+    // Never seen: new.
+    expect(await info('01711111111', 5000)).toEqual({
+      customerName: null,
+      timesBefore: 0,
+      repeatedJustNow: false,
+    });
+    await createCustomer(ctx, {
+      name: 'করিম',
+      phone: '01711111111',
+      village: null,
+      address: null,
+      father_or_ref: null,
+      credit_limit: 0,
+      note: null,
+      is_vip: false,
+    });
+    const first = await recordRecharge(ctx, { accountId: gp, phone: '01711111111', amount: 5000 });
+    // Same number and amount five minutes later: flagged; another amount is not.
+    expect(await info('০১৭১১১১১১১১', 5000)).toEqual({
+      customerName: 'করিম',
+      timesBefore: 1,
+      repeatedJustNow: true,
+    });
+    expect((await info('01711111111', 10_000)).repeatedJustNow).toBe(false);
+    // A cancelled recharge no longer counts.
+    await voidRechargeTxn(ctx, first);
+    expect(await info('01711111111', 5000)).toEqual({
+      customerName: 'করিম',
+      timesBefore: 0,
+      repeatedJustNow: false,
+    });
+    // Reading aloud is on until switched off.
+    expect(await getSpeakNumbers(db)).toBe(true);
+    await setSpeakNumbers(db, false);
+    expect(await getSpeakNumbers(db)).toBe(false);
   });
 });
