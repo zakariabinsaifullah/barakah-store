@@ -1,6 +1,6 @@
 [package]
 name = "barakah-store"
-version = "0.3.2"
+version = "0.4.0"
 description = "Barakah Store"
 edition = "2021"
 
