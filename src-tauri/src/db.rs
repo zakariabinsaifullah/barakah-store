@@ -26,6 +26,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (10, include_str!("../migrations/0010_phone_bridge.sql")),
     (11, include_str!("../migrations/0011_indexes.sql")),
     (12, include_str!("../migrations/0012_shop_costs.sql")),
+    (13, include_str!("../migrations/0013_mfs_dial.sql")),
 ];
 
 pub struct DbState {

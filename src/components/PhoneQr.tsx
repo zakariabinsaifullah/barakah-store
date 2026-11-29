@@ -3,15 +3,22 @@ import { Popover } from 'radix-ui';
 import qrcode from 'qrcode-generator';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSettings } from '@/app/settingsContext';
-import { withDigits } from '@/domain/digits';
 import { telLink, whatsappLink } from '@/domain/phone';
 import { cn } from '@/lib/cn';
 
 type Mode = 'call' | 'whatsapp';
 
 /** The QR picture, drawn here on the computer (no internet): one SVG path for all dark squares. */
-export function QrImage({ text, label }: { text: string; label: string }) {
+export function QrImage({
+  text,
+  label,
+  className,
+}: {
+  text: string;
+  label: string;
+  /** Size and corners; a large square by default. */
+  className?: string;
+}) {
   const { size, path } = useMemo(() => {
     const qr = qrcode(0, 'M');
     qr.addData(text);
@@ -30,7 +37,7 @@ export function QrImage({ text, label }: { text: string; label: string }) {
       viewBox={`${-quiet} ${-quiet} ${size + quiet * 2} ${size + quiet * 2}`}
       shapeRendering="crispEdges"
       // Always black on white, in the dark theme too, or cameras cannot read it.
-      className="size-56 rounded-lg bg-white"
+      className={cn('bg-white', className ?? 'size-56 rounded-lg')}
     >
       <path d={path} fill="#000" />
     </svg>
@@ -51,13 +58,13 @@ export function PhoneQr({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const { settings } = useSettings();
   const [mode, setMode] = useState<Mode>('call');
   const tel = telLink(phone);
   const wa = whatsappLink(phone);
   // A number the app cannot understand (old data) is still shown as typed.
   const text = mode === 'whatsapp' && wa ? wa : (tel ?? `tel:${phone}`);
-  const shown = withDigits(phone, settings.digits);
+  // A mobile number is always in English digits.
+  const shown = phone;
 
   return (
     <Popover.Root onOpenChange={(open) => !open && setMode('call')}>
@@ -129,10 +136,10 @@ export function PhoneNumber({
   name?: string | null;
   className?: string;
 }) {
-  const { settings } = useSettings();
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
-      <span className="tabular-nums">{withDigits(phone, settings.digits)}</span>
+      {/* A mobile number is always in English digits: as typed, as printed, as dialled. */}
+      <span className="tabular-nums">{phone}</span>
       <PhoneQr phone={phone} name={name} />
     </span>
   );

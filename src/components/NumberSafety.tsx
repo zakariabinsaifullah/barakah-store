@@ -9,6 +9,8 @@ import { toEnglishDigits, withDigits } from '@/domain/digits';
 import { groupNumber, lastFour, spokenNumber } from '@/domain/numberSpeak';
 import { normalisePhone } from '@/domain/phone';
 import { cn } from '@/lib/cn';
+import { Popover } from 'radix-ui';
+import { QrImage } from './PhoneQr';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { FormActions, FormDialog } from './ui/dialog';
@@ -16,37 +18,37 @@ import { MoneyText } from './values';
 
 /**
  * Reads a number aloud, digit by digit, with the computer's own voice (no internet).
- * Bangla is used when the computer has a Bangla voice; otherwise the digits are said in English.
+ * A mobile number is always shown and read in English digits, whatever the app's digit
+ * setting: that is how it is typed, printed on a SIM and dialled.
  */
 export function useSpeaker() {
-  const { settings } = useSettings();
-  const speak = useCallback(
-    (phone: string) => {
-      const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-      if (!synth) return false;
-      const voices = synth.getVoices();
-      const bangla = voices.find((v) => v.lang.toLowerCase().startsWith('bn'));
-      const lang = settings.language === 'bn' && bangla ? 'bn' : 'en';
-      const utterance = new SpeechSynthesisUtterance(spokenNumber(phone, lang));
-      utterance.rate = 0.8;
-      if (lang === 'bn' && bangla) {
-        utterance.voice = bangla;
-        utterance.lang = bangla.lang;
-      } else {
-        utterance.lang = 'en-US';
-      }
-      synth.cancel();
-      synth.speak(utterance);
-      return true;
-    },
-    [settings.language],
-  );
+  const speak = useCallback((phone: string) => {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    if (!synth) return false;
+    // Always English, digit by digit ("zero one seven…"), to match the English digits on
+    // screen: what is heard and what is seen must be the same thing.
+    const utterance = new SpeechSynthesisUtterance(spokenNumber(phone, 'en'));
+    utterance.rate = 0.8;
+    utterance.lang = 'en-US';
+    synth.cancel();
+    synth.speak(utterance);
+    return true;
+  }, []);
   const stop = useCallback(() => window.speechSynthesis?.cancel(), []);
   return { speak, stop };
 }
 
 /** The number in three large groups. Empty places show as dots until all eleven digits are in. */
-export function BigNumber({ phone, className }: { phone: string; className?: string }) {
+export function BigNumber({
+  phone,
+  className,
+  qr,
+}: {
+  phone: string;
+  className?: string;
+  /** Text for a QR the helper app can scan (see `dialQrText`); shown once the number is complete. */
+  qr?: string | null;
+}) {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const valid = !!normalisePhone(phone);
@@ -58,33 +60,61 @@ export function BigNumber({ phone, className }: { phone: string; className?: str
       className={cn(
         'rounded-xl border px-5 py-4',
         valid ? 'border-success/50 bg-success/5' : 'border-line bg-raised',
+        valid && qr && 'flex items-center gap-5',
         className,
       )}
     >
-      <p
-        aria-label={digits}
-        className="flex flex-wrap items-baseline gap-x-5 font-bold tracking-wider tabular-nums"
-      >
-        {groupNumber(padded).map((group, i) => (
-          <span
-            key={i}
-            className={cn(
-              'text-5xl leading-tight',
-              !digits.slice(i === 0 ? 0 : i === 1 ? 3 : 7) && 'text-subtle',
-            )}
+      <div className="min-w-0 flex-1">
+        <p
+          aria-label={digits}
+          className="flex flex-wrap items-baseline gap-x-5 font-bold tracking-wider tabular-nums"
+        >
+          {groupNumber(padded).map((group, i) => (
+            <span
+              key={i}
+              className={cn(
+                'text-5xl leading-tight',
+                !digits.slice(i === 0 ? 0 : i === 1 ? 3 : 7) && 'text-subtle',
+              )}
+            >
+              {group}
+            </span>
+          ))}
+        </p>
+        <p className={cn('mt-1 text-sm', valid ? 'font-medium text-success' : 'text-muted')}>
+          {valid
+            ? t('numberCheck.complete')
+            : t('numberCheck.digits', {
+                have: withDigits(String(Math.min(digits.length, 11)), settings.digits),
+                need: withDigits('11', settings.digits),
+              })}
+        </p>
+      </div>
+      {valid && qr && (
+        <Popover.Root>
+          <Popover.Trigger
+            title={t('dialQr.enlarge')}
+            className="shrink-0 rounded-lg border border-line bg-white p-1 text-center hover:border-accent"
           >
-            {group.replace(/\d+/g, (d) => withDigits(d, settings.digits))}
-          </span>
-        ))}
-      </p>
-      <p className={cn('mt-1 text-sm', valid ? 'font-medium text-success' : 'text-muted')}>
-        {valid
-          ? t('numberCheck.complete')
-          : t('numberCheck.digits', {
-              have: withDigits(String(Math.min(digits.length, 11)), settings.digits),
-              need: withDigits('11', settings.digits),
-            })}
-      </p>
+            <QrImage text={qr} label={t('dialQr.title')} className="size-28" />
+            <span className="block pb-0.5 text-xs font-medium text-muted">{t('dialQr.scan')}</span>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              sideOffset={8}
+              collisionPadding={12}
+              className="popup-fade z-50 w-80 rounded-xl border border-line bg-surface p-4 text-center shadow-xl"
+            >
+              <p className="font-semibold">{t('dialQr.title')}</p>
+              <div className="mt-3 flex justify-center">
+                <QrImage text={qr} label={t('dialQr.title')} className="size-64 rounded-lg" />
+              </div>
+              <p className="mt-3 text-sm text-muted">{t('dialQr.help')}</p>
+              <Popover.Arrow className="fill-(--surface)" />
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
     </div>
   );
 }
@@ -193,7 +223,7 @@ function CheckBody({
       >
         {groupNumber(phone).map((group, i) => (
           <span key={i} className="text-7xl leading-none">
-            {num(group)}
+            {group}
           </span>
         ))}
       </p>

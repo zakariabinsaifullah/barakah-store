@@ -158,6 +158,11 @@ fn handle(mut stream: TcpStream, shared: &Shared) {
     *lock(&shared.last_seen) = Some(Instant::now());
     match (method.as_str(), rest.trim_end_matches('/')) {
         ("GET", "") => respond(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
+        // Lets the helper app check that it scanned the right code and reached this app.
+        ("GET", "/api/hello") => json_ok(
+            &mut stream,
+            &json!({ "ok": true, "app": "barakah-store", "version": env!("CARGO_PKG_VERSION") }),
+        ),
         ("GET", "/api/pending") => {
             let items = lock(&shared.pending).clone();
             json_ok(&mut stream, &json!({ "items": items }));
@@ -175,7 +180,10 @@ fn handle(mut stream: TcpStream, shared: &Shared) {
             Ok(v) if v.get("body").and_then(|b| b.as_str()).is_some_and(|b| !b.trim().is_empty()) => {
                 // Only the two text fields are kept, whatever else was sent.
                 let text = |key: &str| v.get(key).and_then(|x| x.as_str()).unwrap_or("").to_string();
-                let clean = json!({ "sender": text("sender"), "body": text("body") });
+                // "at": when the phone received it (milliseconds since 1970). The helper app
+                // sends it so a message that waited on the phone keeps its real time.
+                let at = v.get("at").and_then(|x| x.as_i64()).filter(|n| *n > 0);
+                let clean = json!({ "sender": text("sender"), "body": text("body"), "at": at });
                 let mut queue = lock(&shared.sms);
                 if queue.len() < MAX_QUEUE {
                     queue.push(clean);
@@ -302,7 +310,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let server = Arc::clone(&shared);
         std::thread::spawn(move || {
-            for stream in listener.incoming().take(5).flatten() {
+            for stream in listener.incoming().take(8).flatten() {
                 handle(stream, &server);
             }
         });
@@ -314,13 +322,20 @@ mod tests {
         assert!(pending.starts_with("HTTP/1.1 200") && pending.contains("01711111111"));
         assert!(request(port, "GET /b/abc12345/ HTTP/1.1\r\n\r\n").contains("<!doctype html>"));
         // An SMS is queued for the app; "done" clears the dial request.
-        let body = r#"{"sender":"bKash","body":"Cash In Tk 500"}"#;
+        let hello = request(port, "GET /b/abc12345/api/hello HTTP/1.1\r\n\r\n");
+        assert!(hello.starts_with("HTTP/1.1 200") && hello.contains("barakah-store"));
+        let body = r#"{"sender":"bKash","body":"Cash In Tk 500","at":1795000000000,"x":1}"#;
         let sms = format!(
             "POST /b/abc12345/api/sms HTTP/1.1\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         );
         assert!(request(port, &sms).starts_with("HTTP/1.1 200"));
         assert_eq!(lock(&shared.sms).len(), 1);
+        // Only the known fields are kept; the time the phone received it comes along.
+        assert_eq!(
+            lock(&shared.sms)[0],
+            json!({ "sender": "bKash", "body": "Cash In Tk 500", "at": 1795000000000i64 })
+        );
         let done = "POST /b/abc12345/api/done HTTP/1.1\r\nContent-Length: 10\r\n\r\n{\"id\":\"1\"}";
         assert!(request(port, done).starts_with("HTTP/1.1 200"));
         assert!(lock(&shared.pending).is_empty());

@@ -16,6 +16,7 @@ import {
   listMfsTxns,
   MFS_PROVIDERS,
   mfsCashBalance,
+  mfsCommission,
   mfsDayTotalForPhone,
   mfsRegister,
   mfsReport,
@@ -114,10 +115,12 @@ describe('mobile banking', () => {
     expect(await wallet(personal)).toBe(899_500);
     expect(await mfsCashBalance(db)).toBe(2_601_000);
 
-    // An agent account cannot send money, and a wallet cannot go below zero unless confirmed.
-    await expect(
-      recordMfsTxn(ctx, { accountId: agent, type: 'send_money', amount: 1000 }),
-    ).rejects.toThrow('mfsNeedsPersonal');
+    // Sending from an agent account earns the cash-in commission; from a personal one, nothing.
+    const rates = { cash_in_rate: 410, cash_out_rate: 400 };
+    expect(mfsCommission({ ...rates, account_type: 'agent' }, 'send_money', 1_000_000)).toBe(4100);
+    expect(mfsCommission({ ...rates, account_type: 'agent' }, 'cash_in', 1_000_000)).toBe(4100);
+    expect(mfsCommission({ ...rates, account_type: 'personal' }, 'send_money', 1_000_000)).toBe(0);
+    // A wallet cannot go below zero unless confirmed.
     await expect(
       recordMfsTxn(ctx, { accountId: personal, type: 'cash_in', amount: 9_000_000 }),
     ).rejects.toThrow('mfsLowWallet');

@@ -13,6 +13,7 @@ import { PhoneNumber } from '@/components/PhoneQr';
 import { SearchBox } from '@/components/SearchBox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { CheckField } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { DateText, MoneyText } from '@/components/values';
 import { type Column, VirtualTable } from '@/components/VirtualTable';
@@ -46,6 +47,8 @@ export function RechargeListPage() {
   const [operator, setOperator] = useState<'' | RechargeOperator>('');
   const [type, setType] = useState<'' | RechargeTxnType>('');
   const [voiding, setVoiding] = useState<RechargeTxnRow | null>(null);
+  /** Cancelled entries stay in the records; this only keeps them out of the way. */
+  const [hideVoided, setHideVoided] = useState(true);
   const term = useDeferredValue(search);
   const today = todayDhaka();
   const from =
@@ -275,6 +278,11 @@ export function RechargeListPage() {
             </option>
           ))}
         </Select>
+        <CheckField
+          label={t('mfs.hideVoided')}
+          checked={hideVoided}
+          onChange={(e) => setHideVoided(e.target.checked)}
+        />
         {/* Filter tabs sit on the right; search stays on the left. */}
         <div role="group" className="ml-auto flex flex-wrap justify-end gap-2">
           <button
@@ -299,7 +307,7 @@ export function RechargeListPage() {
         </div>
       </div>
       <VirtualTable
-        rows={rows}
+        rows={hideVoided ? rows.filter((r) => !r.voided) : rows}
         columns={columns}
         getKey={(r) => r.id}
         empty={

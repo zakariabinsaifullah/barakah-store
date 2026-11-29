@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  Inbox,
   LayoutDashboard,
   type LucideIcon,
   Pill,
@@ -14,6 +15,9 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+
+/** The SMS inbox: a main menu of its own, with a count of new messages. */
+export const INBOX_PATH = '/inbox';
 
 export interface NavChild {
   path: string;
@@ -80,9 +84,10 @@ export const NAV_ITEMS: NavItem[] = [
       { path: '/mfs/list', labelKey: 'nav.mfsList' },
       { path: '/mfs/agents', labelKey: 'nav.mfsAgents' },
       { path: '/mfs/wallets', labelKey: 'nav.mfsWallets' },
-      { path: '/mfs/inbox', labelKey: 'nav.mfsInbox' },
     ],
   },
+  // SMS texts from the phone (mobile banking and recharge), waiting to be looked at.
+  { path: INBOX_PATH, labelKey: 'nav.inbox', icon: Inbox },
   {
     path: '/recharge',
     labelKey: 'nav.recharge',

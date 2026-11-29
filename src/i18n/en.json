@@ -42,10 +42,10 @@
     "rechargeNew": "New recharge",
     "rechargeList": "Recharges",
     "rechargeBalance": "Balance and buying load",
-    "mfsInbox": "SMS inbox",
     "costs": "Shop costs",
     "costsMonthly": "Monthly costs",
-    "costsFixed": "Fixed costs"
+    "costsFixed": "Fixed costs",
+    "inbox": "SMS inbox"
   },
   "topbar": {
     "syncOff": "Sync is off",
@@ -257,7 +257,6 @@
     "noCompany": "This product has no company — edit the product and choose its company first",
     "refundFixed": "A refund entry cannot be removed here",
     "duplicate": "This has already been added",
-    "mfsNeedsPersonal": "Send money only works from a personal account",
     "mfsDueNeedsCustomer": "Select a customer from the list to leave an amount due",
     "mfsLowWallet": "The wallet does not have this much balance",
     "mfsWrongAgent": "This wallet and this company do not match (a bKash wallet needs a bKash agent)",
@@ -272,7 +271,8 @@
     "mfsDuplicateTrx": "A transaction with this TrxID is already recorded.",
     "rechargeWholeTaka": "A recharge must be in whole taka (no paisa).",
     "badDate": "The date is not right",
-    "costLinked": "This is the payment of a monthly cost. Remove it from Shop costs → Monthly costs."
+    "costLinked": "This is the payment of a monthly cost. Remove it from Shop costs → Monthly costs.",
+    "badMenuCode": "The code starts with * and has only digits, * and #, for example *247#"
   },
   "companyKind": {
     "pharma": "Medicine company",
@@ -1240,7 +1240,16 @@
     "sureTitle": "Please look once more",
     "bigAmount": "The amount is very large: {{amount}}. Was a phone number typed here by mistake?",
     "drawerShort": "After this the mobile-banking cash will be below zero: the drawer does not have this much.",
-    "sureYes": "It is right, save"
+    "sureYes": "It is right, save",
+    "hideVoided": "Hide cancelled",
+    "dialCode": "Code to dial on the phone (optional)",
+    "dialCodeHintUsual": "Left empty, {{code}} (the menu) opens and the number is copied on the phone. To put the number straight into the dialler, write the code with {number}, {amount}, {pin} — exactly the way you dial it by hand in one line.",
+    "dialCodeHint": "Type this wallet's menu code, for example *247#. To put the number straight into the dialler, write the code with {number}, {amount}, {pin} — exactly the way you dial it by hand in one line.",
+    "sentToPhone": "The number was sent to the phone — check it there and do the transaction",
+    "noDialCode": "Nothing was sent to the phone: this wallet has no \"code to dial on the phone\". Edit the wallet in Mobile banking → Wallets and type the code.",
+    "toNumber": "Number the money goes to",
+    "toNumberHint": "The customer's own number or someone else's: type the number that receives it",
+    "sendHint": "Send money: the customer is sending money through you to someone else's number. From an agent account it goes as a cash in to that number."
   },
   "mfsCash": {
     "bring": "Bring from shop cash",
@@ -1431,7 +1440,16 @@
     "dismiss": "Dismiss",
     "alreadyDone": "Already recorded",
     "record": "Record it",
-    "fromSms": "The boxes were filled from the SMS. Check them, then save."
+    "fromSms": "The boxes were filled from the SMS. Check them, then save.",
+    "inboxNew": "{{count}} new messages",
+    "part": {
+      "amount": "Amount",
+      "phone": "Mobile number",
+      "balance": "Balance",
+      "trx": "TrxID",
+      "fee": "Fee / charge"
+    },
+    "noDialCode": "Nothing was sent to the phone: this account has no \"recharge dial code\". Edit the account in Flexiload → Balance and buying load and type the code."
   },
   "reset": {
     "zone": "Danger zone",
@@ -1525,5 +1543,11 @@
       "furniture": "Furniture",
       "other": "Other"
     }
+  },
+  "dialQr": {
+    "title": "Scan with the helper app on the phone",
+    "scan": "Scan",
+    "enlarge": "Show it larger",
+    "help": "In the Barakah Helper app, press \"Scan a QR code\" on the Dial screen and scan this. The number comes to the phone: open the dialler or copy it. Works even without Wi-Fi."
   }
 }

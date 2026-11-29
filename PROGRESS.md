@@ -435,3 +435,64 @@ Checks: `typecheck`, `lint`, 112 Vitest tests and `build` pass (alert test exten
 
 Tested (Vitest, 2 tests): cash book and profit count a monthly cost once, removing a cost removes its cash row, fixed costs stay out of both, the "not entered yet" reminder. Not checked: the two screens in the running app; sync of the new table against real Firebase.
 Not built: editing a saved cost (remove it and add it again); a "fixed costs" line in any report.
+
+## Android helper app (PLAN §20), started 2026-11-29
+- [x] Plan written as PLAN §20.
+- [x] Step 1, PC side: `GET /api/hello` (the app checks it reached this program); `/api/sms` keeps `at`, the time the phone received the message; the inbox files a message under that time unless it is in the future or older than 30 days. Tested: Rust bridge test, one Vitest test.
+- [x] Step 2: `android/` project (Kotlin, Android 8+, built for Android 15; package `store.barakah.helper`). One screen: connection status with a coloured dot and plain-words help, PC address and app version, last contact, "কিউআর স্ক্যান করুন", "ঠিকানা হাতে লিখুন", "পরীক্ষার বার্তা পাঠান". Bangla by default, English when the phone is in English. Only a phone-bridge address on a local network is accepted. While the screen is open it asks the PC every 4 seconds, which also makes the PC show "ফোন যুক্ত আছে".
+  - Tested: 2 unit tests (reading the QR address; refusing internet addresses and wrong shapes); debug APK builds (3.5 MB).
+  - Not checked: nothing has run on a phone yet: installing the APK, the camera scan, the status against the real PC, the test message arriving in the inbox.
+  - Toolchain on this Mac: Homebrew `openjdk@17`, `android-commandlinetools` (SDK 35, build-tools), `gradle` (only used to create the wrapper).
+- [x] Step 3: new SMS (either SIM) are handed to the app even when it is closed. `SmsFilter` decides: only mobile-banking providers and the four operators; from operators only recharge messages; anything that looks like a one-time code or a "never share" warning never leaves the phone. Passed messages wait in a small database on the phone (at most 500, 7 days) and are sent straight away, again whenever the computer answers, and by Android's own retry (WorkManager) when the network returns. The screen shows the permission state, how many are waiting/sent, the last eight senders with what was decided (never the text), and "কার বার্তা পাঠানো হবে" (tick boxes plus senders added by hand). If Android blocks the SMS permission for a sideloaded app, the app explains "Allow restricted settings".
+  - The step-2 check on a real phone passed (2026-11-29): paired by QR, connected, test message arrived in the PC inbox under the phone's time.
+  - Tested: 4 unit tests of the filter (who is listened to, what is sent, secret codes never, the owner's choices). APK builds (6.9 MB).
+  - Not checked: a real provider SMS arriving on the phone; real sender names (the list is a best guess); sending after the PC was off; behaviour with the app swiped away on the shop's phone brand.
+- [x] Step 4: a background link (`BridgeService`, with the small permanent notification Android requires) asks the computer for codes to dial every 3 seconds while it answers, then every 15 seconds and finally once a minute while it does not. Each waiting code is a notification and a row on the screen; tapping opens the phone's dialler with the code typed in (never calls) and tells the computer it is done. The link starts when the app is opened or paired, after the phone restarts and after the app is updated; it also hands over waiting SMS. The screen asks for the notification permission and for "exclude from battery saving" when they are missing.
+  - Tested: 2 unit tests (reading the computer's list; a dialler address made only of dialler characters, `#` as `%23`). Android lint: no errors. APK builds.
+  - Not checked: everything on a real phone: the permanent notification, a code arriving, the dialler opening with `*` and `#` intact, the link coming back after a restart, and how long the phone brand keeps it alive with the screen off.
+- [ ] Step 5: signed APK, Bangla install guide, APK on the GitHub release.
+  - [x] Signing key made on this Mac, outside the repository: `~/.barakah-store/helper-release.jks` and `helper-keystore.properties` (password). `android/keystore.properties` (ignored by git) points to it. Release build: `android/app/build/outputs/apk/release/barakah-helper-0.1.0-release.apk` (3.2 MB), signature verified with `apksigner`.
+  - [x] `docs/ANDROID_HELPER_BN.md`: what the app does and does not do, install (including the Play Protect block "App blocked to protect your device" and the two ways round it), pairing, the three permissions, the per-brand battery/autostart switches, daily use, troubleshooting.
+  - [x] Release workflow: a new job builds and tests the APK and attaches it to the draft release. It is skipped (with a warning) while the two secrets are missing.
+  - [ ] The repository secrets `HELPER_KEYSTORE_BASE64` and `HELPER_KEYSTORE_PASSWORD` are not set yet (waiting for the owner's go-ahead), so GitHub does not build the APK yet.
+  - Found on the owner's phone (2026-11-29): Play Protect refuses to install the APK from a file once the app asks for SMS ("App blocked to protect your device"). The guide covers it.
+  - Not checked: steps 3 and 4 have still not run on a phone; the release APK has not been installed anywhere; the workflow job has not run on GitHub.
+
+### Helper app: new look and test on a virtual phone (2026-11-29, owner's request)
+- [x] Redesign with the Barakah Store brand (navy, blue, the gold crescent logo; new launcher icon): a brand header with a status pill; bottom navigation with four screens.
+  - হোম: connection card, three numbers (codes, SMS waiting, SMS sent), a setup checklist with a button for each thing still to do, test message.
+  - ডায়াল: waiting codes as cards with "ডায়ালার খুলুন"; a badge on the tab when a code is waiting.
+  - বার্তা: on/off, numbers, the latest messages as rows with a coloured label for what was decided.
+  - সেটিংস: paired computer, scan again / type address / disconnect, senders, the three permissions, language (phone / বাংলা / English), "what the app sends", version.
+- [x] Bangla digits for numbers, dates and times when the app is in Bangla.
+- [x] An Android emulator on this Mac (AVD `helper`, Android 15). The debug build was installed on it and paired with this Mac's own phone bridge.
+  - Checked on the emulator: all four screens in English and Bangla; pairing shows "connected"; fake SMS: a bKash cash-in and a Rocket (16216) cash-out reached the PC inbox with the right sender and time, a "verification code" message was kept on the phone, a personal number was ignored; no crash in the log.
+  - Not checked on the emulator: a code to dial (needs a click in the PC app), the QR camera scan, restart behaviour, and real provider wording/sender names (the emulator's messages were made up).
+- Tests: 8 unit tests, Android lint with no errors, debug and signed release APK build.
+- [x] Font: Hind Siliguri (open licence) is bundled in the helper app and used for all text, in Bangla and English, so every phone shows the same letters. Checked on the emulator.
+
+## SMS inbox as a main menu (2026-11-29, owner request)
+- [x] "এসএমএস ইনবক্স" is now a main menu of its own, right after মোবাইল ব্যাংকিং (route `/inbox`; the old `/mfs/inbox` redirects). Its menu shows the number of new messages (a dot when the sidebar is narrow). The top-bar chip and "save and go back to the inbox" follow the new route.
+  - Checks: typecheck, lint, 115 Vitest tests, build. Not checked: the menu in the running app.
+- [x] Inbox messages: the amount, mobile number, balance and TrxID are shown larger and bold, each in its own colour (blue, amber, green, and a grey box for the TrxID), with a one-line key above the list; a fee is bold only. Bangla digits and "৫০ টাকা" word order are recognised. Tested: 1 Vitest test (the message text is never changed; right parts marked). Not checked: the look in the running app.
+- [x] Recharge with the phone bridge on but no dial code on the account: the PC now says so ("ফোনে কিছু পাঠানো হয়নি…") instead of sending nothing silently. Found when the owner saved a GP recharge and nothing reached the phone: the GP account has no dial code.
+- [x] Recharge list and mobile banking list: a "বাতিলগুলো লুকান" tick box (on by default) keeps cancelled entries out of the list. They stay in the records and the totals were never affected by them. Not checked in the running app.
+- [x] Mobile numbers are always shown in English digits (the big number while typing, the check screen, lists, the inbox) and read aloud in English digit by digit, whatever the digit setting. Amounts and other numbers still follow the setting. Not checked in the running app (including the voice).
+
+## Send the number to the phone for mobile banking (2026-11-29, owner's request)
+- [x] Migration 0013: `mfs_accounts.dial_template`, the wallet's menu code. Left empty, the provider's usual code is used: bKash `*247#`, Nagad `*167#`, Rocket `*322#`, Upay `*268#`; other providers need the code typed.
+- [x] Wallet form: "ফোনে ডায়ালের কোড (ঐচ্ছিক)" with the usual code shown as the hint.
+- [x] After a cash in or send money is saved (phone bridge on), the customer's number goes to the phone with the amount, the kind and the provider; tapping opens the dialler on the menu code. A cash out sends nothing (the customer starts it). If a wallet has no code and the provider has no usual one, the PC says so.
+- [x] Helper app: each waiting item has "নম্বর কপি করুন", so the number can be pasted into the provider's menu or app instead of being typed again.
+- Mobile banking is done step by step inside the provider's menu, so unlike a recharge the code cannot carry the number: the phone shows it and the person types or pastes it.
+- Tested: 1 Vitest test (which code is used; what a valid menu code looks like); typecheck, lint, 117 Vitest tests, build, 12 Rust tests; Android unit tests, lint, debug and release APK.
+- Not checked: a real cash in reaching the phone; the copy button on a phone; whether the four usual codes are right for the shop's SIMs.
+- [x] Mobile banking form: for cash in and send money the number field is now labelled "যে নম্বরে টাকা যাবে" with a hint that it can be someone else's number (it said "কাস্টমারের নম্বর", which hid that sending to another person was already possible).
+- [x] Mobile banking: "সেন্ড মানি" is now offered for every wallet, placed right after "ক্যাশ ইন" (order: ক্যাশ ইন, সেন্ড মানি, ক্যাশ আউট). From an agent wallet it earns the cash-in commission; from a personal wallet it has the provider fee and no commission. PLAN §17 updated (it used to allow send money from a personal account only). Tested: commission for both kinds of account. Not checked in the running app.\n- [x] Number into the dialler for cash in and send money: a wallet's code may contain `{number}`, `{amount}`, `{pin}` (the form shows the filled-in sample), so a one-line code puts the customer's number in the dialler already typed. With a plain menu code, the phone copies the number when the dialler opens so it can be pasted into the menu. Not checked: on a real phone; whether the shop's provider accepts a one-line code.
+
+## QR code for a number, and a scanner in the helper app (2026-11-29, owner's request)
+- [x] PC: on the new recharge form and on cash in / send money, a QR code appears beside the big number as soon as the number is complete (click it for a larger one). It holds the number, the code to dial when there is one, and a short line (amount, kind, provider). Format `BKS1|number|code|label`, plain letters only.
+- [x] Helper app: "কিউআর স্ক্যান করুন" on the ডায়াল screen. A scanned number is shown as a card with "ডায়ালার খুলুন" (the code if the QR has one, otherwise the number itself), "নম্বর কপি করুন" and "সরিয়ে দিন". The same scanner still reads the pairing QR, and the small QR buttons beside phone numbers elsewhere in the PC app.
+- Needs no Wi-Fi and no pairing: the phone only looks at the screen. A code containing anything a dialler does not understand is ignored (the number is still shown).
+- Tested: 1 Vitest test (the QR text), 3 Android unit tests (reading the QR, plain numbers, refusing everything else); typecheck, lint, 118 Vitest tests, build; Android lint, debug and release APK. The ডায়াল screen with its scan button was seen on the emulator.
+- Not checked: the QR on the PC screen in the running app, and a real scan with a phone camera (the emulator has no usable camera).

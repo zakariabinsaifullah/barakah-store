@@ -847,7 +847,7 @@ Multi-shop, employee roles/permissions, VAT invoices, SMS gateway, online orderi
 The shop also works as a mobile-banking agent. Flexiload (mobile recharge) is a separate service with its own plan later; do not build it here.
 
 **Owner's decisions**
-- Both **agent** and **personal** accounts. Send money is only possible from a personal account.
+- Both **agent** and **personal** accounts. Send money (a customer sending through the shop to someone else's number) can be recorded from either (changed 2026-11-29 at the owner's request): from an agent account the provider treats it as a cash in to that number, so it earns the cash-in commission and normally has no provider fee; from a personal account it has the provider's fee and no commission.
 - One shop number is normally used for every account; a new wallet's number is pre-filled with it.
 - A **separate cash drawer** for mobile banking. "ক্যাশ হিসাব" has three sub-menus: দোকানের ক্যাশ · মোবাইল ব্যাংকিং ক্যাশ · মোট ক্যাশ.
 - Customers may be given credit; the providers' agents (DSR) may give float on credit.
@@ -861,7 +861,7 @@ The shop also works as a mobile-banking agent. Flexiload (mobile recharge) is a 
 |---|---|---|
 | ক্যাশ ইন | − amount | + amount + charge − due |
 | ক্যাশ আউট | + amount | − amount + charge |
-| সেন্ড মানি (personal) | − (amount + provider fee) | + amount + charge − due |
+| সেন্ড মানি | − (amount + provider fee) | + amount + charge − due |
 | কমিশন | + amount | — |
 | ব্যালেন্স মিলান / ক্যাশ মিলান | ± difference | ± difference |
 | ক্যাশ স্থানান্তর | — | ± amount (the shop drawer moves the opposite way) |
@@ -931,8 +931,50 @@ A phone on the shop's own Wi-Fi can help with Flexiload and mobile banking. It i
 - The phone is paired whenever it is ready; "ফোনে পরীক্ষা পাঠান" sends a harmless test item to verify the pairing.
 
 **Not built**
-- Reading SMS automatically needs a small Android app (the browser cannot read SMS). The server already accepts it (`POST /b/<code>/api/sms`). Until then: paste on the phone page or on the PC.
+- Reading SMS automatically needs a small Android app (the browser cannot read SMS): see §20. Until it is installed: paste on the phone page or on the PC.
 - Fully automatic dialling: deliberately left out.
+
+---
+
+## 20. Android helper app (optional) — added 2026-11-29
+
+A small Android app that does the two things the phone page in the browser cannot: read mobile-banking and recharge SMS by itself, and keep the "code to dial" in front of the shopkeeper without opening a browser. It is a **helper for the phone bridge (§19)**, not a mobile version of the shop app: no sales, no dashboard, no cloud sync.
+
+**The owner's rule of §19 still holds: software reduces the work, a person takes the final action.** The app never calls, never sends money, never stores or types a PIN. It only opens the phone's dialler with the code ready.
+
+### 20.1 What it does (and nothing more)
+1. **Pairing.** Scan the QR code shown in Settings → phone bridge (`http://<ip>:<port>/b/<pairing code>/`). The app checks it with `GET …/api/hello` and remembers the address and code.
+2. **SMS to the PC.** When an SMS arrives from a sender on the list, the app sends `{ sender, body, at }` to `POST …/api/sms`. It lands in the SMS inbox (§19); nothing is recorded until a person opens it and saves.
+3. **Code to dial.** The app asks `GET …/api/pending`; a waiting item is shown as a notification and in the app. One tap opens the dialler with the code (`ACTION_DIAL`); the person chooses the SIM, adds the PIN and presses call. Then the app tells the PC with `POST …/api/done`.
+4. **Status screen.** Connected or not, the PC's address, last message sent, how many are waiting to be sent, a "send a test" button, and "scan again".
+
+### 20.2 Rules
+- **Only the shop's Wi-Fi.** The app talks to the PC and to nothing else. No internet service, no account, no analytics.
+- **Which messages leave the phone.** Only messages whose sender is on the list: bKash, Nagad, Rocket (DBBL), Upay and the other providers of §17, and the four operators (Grameenphone, Robi/Airtel, Banglalink, Teletalk) for recharge confirmations. The owner can switch a sender off and add one. Every other message stays on the phone.
+- **Never an OTP.** A message that looks like a one-time code or verification code (OTP, verification code, "do not share", ভেরিফিকেশন কোড, ওটিপি, পিন) is not sent, even from a listed sender. This check has tests.
+- **Nothing is lost.** If the PC is off or the phone is away from the shop, messages wait on the phone (at most 500, at most 7 days) and are sent when the PC answers again. The PC keeps the same text once, so sending twice is harmless. `at` carries the time the phone received it.
+- **Dual SIM.** SMS from both SIMs are read. For dialling, the dialler's own SIM chooser is used; the app does not pick a SIM.
+- **Bangla first**, English available, the same glossary. Every number shown in the owner's chosen digits.
+
+### 20.3 How it is built
+- Folder `android/` in this repository. Native Kotlin, one module, no Google Play services. Minimum Android 8 (API 26), built for the newest Android.
+- Permissions: `RECEIVE_SMS`, `INTERNET` (for the local network only; clear-text HTTP allowed only to private addresses), `POST_NOTIFICATIONS`, `CAMERA` (QR scan), `FOREGROUND_SERVICE`. **No** `CALL_PHONE`, `READ_SMS`, `SEND_SMS`, contacts or location.
+- A foreground service with a small permanent notification keeps the "code to dial" check alive; SMS arrive through a manifest receiver, which Android delivers even when the app is not running.
+- Works across brands: the first-run screen asks to switch off battery saving for this app and links to the phone's own setting; the Bangla guide lists the extra "auto-start" switch for Xiaomi, Oppo, Vivo, Realme, Samsung and Tecno/Infinix.
+- If the PC cannot be reached at the saved address, the app says so plainly and offers "scan again". (The PC's address changes when the router restarts unless the router gives it a fixed one; the guide explains how.)
+- Installed from an APK file, signed with the shop's own key. Not on Google Play (Play restricts apps that read SMS).
+
+### 20.4 Steps
+| Step | Built | Accept |
+|---|---|---|
+| 1. PC side | `/api/hello`; `/api/sms` keeps `at`; the inbox files a message under that time when it is believable | Rust and Vitest tests |
+| 2. App skeleton | Project, pairing by QR, status screen, test button, Bangla/English | Phone shows "connected"; the PC shows "phone connected" |
+| 3. SMS | Receiver, sender list, OTP filter, waiting list with retry | A real bKash SMS is in the PC inbox within seconds; with the PC off it arrives after the PC is back; an OTP never arrives |
+| 4. Dial | Service, notification, open dialler, mark done | A recharge saved on the PC opens the dialler with the right code |
+| 5. Packaging | Signed APK, `docs/ANDROID_HELPER_BN.md`, APK attached to the GitHub release | The APK installs from the file on the shop's phone |
+
+### 20.5 Not in this app
+Selling, stock, dues, reports, cloud sync, automatic calling, reading old SMS from the phone's inbox, sending SMS, iPhone.
 
 ---
 

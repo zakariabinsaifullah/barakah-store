@@ -32,7 +32,9 @@ export const startBridge = (port: number, token: string) =>
   invoke<BridgeInfo>('bridge_start', { port, token });
 export const stopBridge = () => invoke<void>('bridge_stop');
 export const pushDial = (item: DialItem) => invoke<void>('bridge_push', { item });
-export const takeSms = () => invoke<{ sender?: string; body: string }[]>('bridge_take_sms');
+/** `at`: when the phone received the message (ms since 1970), when the helper app sent it. */
+export const takeSms = () =>
+  invoke<{ sender?: string; body: string; at?: number | null }[]>('bridge_take_sms');
 export const bridgeStatus = () => invoke<BridgeStatus>('bridge_status');
 
 /** A new pairing code: 12 letters and digits, without the easily confused ones. */

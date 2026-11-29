@@ -33,7 +33,11 @@ import { cn } from '@/lib/cn';
 import { CustomerPicker } from '../sales/CustomerPicker';
 import { AccountName, card, ProviderDot } from './shared';
 import type { MfsPrefill } from '@/bridge/InboxPage';
+import { toast } from 'sonner';
+import { pushDial } from '@/bridge/bridge';
+import { useBridgeSettings } from '@/bridge/BridgeParts';
 import { setInboxStatus } from '@/db/repos/bridgeRepo';
+import { buildDialCode, dialQrText, mfsDialTemplate } from '@/domain/smsParse';
 import { BigNumber, NumberCheckDialog } from '@/components/NumberSafety';
 
 const TYPE_LOOK: Record<MfsCustomerType, [typeof Send, string]> = {
@@ -81,6 +85,7 @@ export function MfsTxnPage() {
   const [due, setDue] = useState('');
   const [trxId, setTrxId] = useState(prefill?.trxId ?? '');
   const [note, setNote] = useState('');
+  const { data: bridge } = useBridgeSettings();
   const [confirmLow, setConfirmLow] = useState(false);
   const [confirmSure, setConfirmSure] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -100,11 +105,8 @@ export function MfsTxnPage() {
     accounts.find((a) => a.id === accountId) ??
     accounts.find((a) => a.provider === prefill?.provider) ??
     accounts[0];
-  // Send money needs a personal account; fall back to cash in when the wallet changes.
-  const types: MfsCustomerType[] =
-    account?.account_type === 'personal'
-      ? ['cash_in', 'cash_out', 'send_money']
-      : ['cash_in', 'cash_out'];
+  // Money going out first (cash in, send money), then money coming in (cash out).
+  const types: MfsCustomerType[] = ['cash_in', 'send_money', 'cash_out'];
   const kind = types.includes(type) ? type : 'cash_in';
   // Picking a customer fills the number only when none was typed: the money may be going to
   // someone else's number (a relative's), and that must never be silently replaced.
@@ -177,9 +179,27 @@ export function MfsTxnPage() {
       'mfs.saved',
     ).then((ok) => {
       if (!ok) return;
+      // Optional: put the customer's number in front of the shopkeeper on the paired phone
+      // and open the provider's menu there. A person still does every step and presses call.
+      if (bridge?.enabled && sendsMoney && number) {
+        const template = mfsDialTemplate(account.provider, account.dial_template);
+        if (template) {
+          const dial = buildDialCode(template, number, a as number);
+          void pushDial({
+            id: `m-${Date.now()}`,
+            title: number,
+            sub: `${formatTaka(a as number, settings.digits)} · ${t(`mfs.txn.${kind}`)} · ${t(`mfs.provider.${account.provider}`)}`,
+            dial: dial.code,
+          })
+            .then(() => toast.info(t('mfs.sentToPhone')))
+            .catch(() => toast.error(t('bridge.startFailed')));
+        } else {
+          toast.warning(t('mfs.noDialCode'), { duration: 10000 });
+        }
+      }
       if (prefill) {
         // The message has been dealt with; go back for the next one.
-        void setInboxStatus(ctx.db, prefill.inboxId, 'done').then(() => navigate('/mfs/inbox'));
+        void setInboxStatus(ctx.db, prefill.inboxId, 'done').then(() => navigate('/inbox'));
         return;
       }
       // Ready for the next customer: keep the wallet and the type, clear the rest.
@@ -282,12 +302,18 @@ export function MfsTxnPage() {
                 );
               })}
             </div>
+            {kind === 'send_money' && (
+              <p className="mt-2 text-sm text-muted">{t('mfs.sendHint')}</p>
+            )}
 
             <div className="mt-5 grid grid-cols-2 gap-4">
               <TextField
                 ref={phoneRef}
                 autoFocus
-                label={t('mfs.customerNumber')}
+                // Money going out goes to whatever number the customer names: their own, or
+                // someone else's they are sending to. A cash out comes from the customer's own.
+                label={t(kind === 'cash_out' ? 'mfs.customerNumber' : 'mfs.toNumber')}
+                hint={kind === 'cash_out' ? undefined : t('mfs.toNumberHint')}
                 inputMode="numeric"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -313,7 +339,34 @@ export function MfsTxnPage() {
                 error={amount.trim() && (a === null || a <= 0) ? 'errors.badAmount' : undefined}
                 className="[&_input]:text-lg [&_input]:font-semibold"
               />
-              {kind !== 'cash_out' && <BigNumber phone={phone} className="col-span-2" />}
+              {kind !== 'cash_out' && (
+                <BigNumber
+                  phone={phone}
+                  className="col-span-2"
+                  qr={
+                    number && account
+                      ? dialQrText(
+                          number,
+                          (() => {
+                            const template = mfsDialTemplate(
+                              account.provider,
+                              account.dial_template,
+                            );
+                            return template ? buildDialCode(template, number, a ?? 0).code : null;
+                          })(),
+                          [
+                            // Plain letters only: every phone's scanner reads these the same way.
+                            a ? `Tk ${paisaToInput(a)}` : null,
+                            t(`mfs.txn.${kind}`, { lng: 'en' }),
+                            t(`mfs.provider.${account.provider}`, { lng: 'en' }),
+                          ]
+                            .filter(Boolean)
+                            .join(' - '),
+                        )
+                      : null
+                  }
+                />
+              )}
               <TextField
                 label={t('mfs.trxId')}
                 value={trxId}
@@ -374,8 +427,7 @@ export function MfsTxnPage() {
                       {t(`mfs.txn.${r.txn_type}`)}
                       {(r.customer_name || r.customer_phone) && (
                         <span className="ml-2 text-muted">
-                          {r.customer_name ??
-                            withDigits(r.customer_phone as string, settings.digits)}
+                          {r.customer_name ?? (r.customer_phone as string)}
                         </span>
                       )}
                     </span>

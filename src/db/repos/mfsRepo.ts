@@ -9,6 +9,7 @@ import type { Db, SqlValue } from '../client';
 import { toDhakaIso, type Ymd } from '@/domain/dates';
 import { derivedId } from '@/domain/ids';
 import { mulDiv } from '@/domain/money';
+import { isValidMenuCode } from '@/domain/smsParse';
 import { normalisePhone } from '@/domain/phone';
 import { toEnglishDigits } from '@/domain/digits';
 import { likePattern } from '@/domain/search';
@@ -67,6 +68,8 @@ export interface MfsAccountInput {
   cash_out_rate: number;
   low_alert: number | null;
   note: string | null;
+  /** The menu code the phone dials (`*247#`); empty = the provider's usual code. */
+  dial_template?: string | null;
 }
 
 export interface MfsAccountRow extends MfsAccountInput {
@@ -98,7 +101,15 @@ function cleanAccount(input: MfsAccountInput): Record<string, SqlValue> {
     cash_out_rate: input.cash_out_rate,
     low_alert: input.low_alert,
     note: input.note?.trim() || null,
+    ...(input.dial_template !== undefined ? { dial_template: menuCode(input.dial_template) } : {}),
   };
+}
+
+function menuCode(code: string | null): string | null {
+  const c = code?.trim();
+  if (!c) return null;
+  if (!isValidMenuCode(c)) throw new RepoError('badMenuCode');
+  return c;
 }
 
 async function sameAccount(
@@ -138,7 +149,7 @@ export async function updateMfsAccount(
 
 const ACCOUNT_SQL = `
   SELECT a.id, a.provider, a.account_type, a.number, a.label, a.cash_in_rate, a.cash_out_rate,
-         a.low_alert, a.note, a.is_active, COALESCE(b.balance, 0) AS balance
+         a.low_alert, a.note, a.dial_template, a.is_active, COALESCE(b.balance, 0) AS balance
   FROM mfs_accounts a LEFT JOIN v_mfs_wallet_balance b ON b.account_id = a.id
   WHERE a.deleted = 0`;
 
@@ -195,12 +206,19 @@ export function mfsEffect(
 
 /** Estimated commission on a transaction (paisa). */
 export function mfsCommission(
-  account: Pick<MfsAccountRow, 'cash_in_rate' | 'cash_out_rate'>,
+  account: Pick<MfsAccountRow, 'cash_in_rate' | 'cash_out_rate' | 'account_type'>,
   type: MfsCustomerType,
   amount: number,
 ): number {
+  // From an agent account, "send money" (a customer sending to someone else's number) is a
+  // cash in to that number as far as the provider is concerned, and earns the same commission.
+  // A personal account earns nothing for sending.
   const rate =
-    type === 'cash_in' ? account.cash_in_rate : type === 'cash_out' ? account.cash_out_rate : 0;
+    type === 'cash_out'
+      ? account.cash_out_rate
+      : type === 'cash_in' || account.account_type === 'agent'
+        ? account.cash_in_rate
+        : 0;
   return rate > 0 ? mulDiv(amount, rate, PER_THOUSAND) : 0;
 }
 
@@ -251,10 +269,6 @@ async function recordMfsTxnNow(ctx: RepoCtx, input: MfsTxnInput): Promise<string
   }
   const account = await getMfsAccount(ctx.db, input.accountId);
   if (!account || !account.is_active) throw new RepoError('notFound');
-  // Only a personal account can send money; an agent account does cash in and cash out.
-  if (input.type === 'send_money' && account.account_type !== 'personal') {
-    throw new RepoError('mfsNeedsPersonal');
-  }
   if (due > 0) {
     if (input.type === 'cash_out') throw new RepoError('badAmount');
     if (!input.customerId) throw new RepoError('mfsDueNeedsCustomer');

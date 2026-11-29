@@ -43,9 +43,16 @@ export interface InboxRow {
 /** Adds a message; the same sender and text is kept once. Returns true when it was new. */
 export async function addInboxSms(
   db: Db,
-  sms: { sender?: string | null; body: string },
+  sms: { sender?: string | null; body: string; at?: number | null },
   now: Date = new Date(),
 ): Promise<boolean> {
+  // The phone's own receive time is used when it is believable (not in the future, not
+  // ancient); a phone with a wrong clock must not push a message out of sight.
+  const at = typeof sms.at === 'number' ? sms.at : null;
+  const received =
+    at !== null && at <= now.getTime() + 5 * 60_000 && at >= now.getTime() - 30 * 86_400_000
+      ? new Date(at)
+      : now;
   const body = typeof sms.body === 'string' ? sms.body.trim() : '';
   if (!body) return false;
   const sender = typeof sms.sender === 'string' ? sms.sender.trim() : '';
@@ -57,7 +64,7 @@ export async function addInboxSms(
   await db.batch([
     {
       sql: 'INSERT OR IGNORE INTO bridge_inbox(sender, body, received_at) VALUES (?, ?, ?)',
-      params: [sender, body, toDhakaIso(now)],
+      params: [sender, body, toDhakaIso(received)],
     },
   ]);
   return true;

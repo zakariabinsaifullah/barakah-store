@@ -23,7 +23,7 @@ import {
 } from '@/db/repos/rechargeRepo';
 import { dhakaDateOf, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
-import { formatTaka, toPaisa } from '@/domain/money';
+import { formatTaka, paisaToInput, toPaisa } from '@/domain/money';
 import { normalisePhone } from '@/domain/phone';
 import { cn } from '@/lib/cn';
 import { CustomerPicker } from '../sales/CustomerPicker';
@@ -31,7 +31,7 @@ import { card, OperatorDot, OperatorName } from './shared';
 import { toast } from 'sonner';
 import { pushDial } from '@/bridge/bridge';
 import { useBridgeSettings } from '@/bridge/BridgeParts';
-import { buildDialCode } from '@/domain/smsParse';
+import { buildDialCode, dialQrText } from '@/domain/smsParse';
 import { BigNumber, NumberCheckDialog } from '@/components/NumberSafety';
 
 /** Amounts customers ask for most, in taka. */
@@ -123,6 +123,10 @@ export function RechargeNewPage() {
         })
           .then(() => toast.info(t(dial.needsPin ? 'bridge.sentNeedsPin' : 'bridge.sentToPhone')))
           .catch(() => toast.error(t('bridge.startFailed')));
+      } else if (bridge?.enabled && !account.dial_template) {
+        // The phone bridge is on but this account has no code to dial: say so, instead of
+        // leaving the shopkeeper waiting for something that will never arrive.
+        toast.warning(t('bridge.noDialCode'), { duration: 10000 });
       }
       setPhone('');
       setAmount('');
@@ -200,7 +204,30 @@ export function RechargeNewPage() {
                 className="[&_input]:text-lg [&_input]:font-semibold"
               />
             </div>
-            <BigNumber phone={phone} className="mt-3" />
+            <BigNumber
+              phone={phone}
+              className="mt-3"
+              qr={
+                number && account
+                  ? dialQrText(
+                      number,
+                      // The recharge code needs the amount; before it is typed the QR holds the
+                      // number alone.
+                      account.dial_template && a
+                        ? buildDialCode(account.dial_template, number, a).code
+                        : null,
+                      [
+                        // Plain letters only: every phone's scanner reads these the same way.
+                        a ? `Tk ${paisaToInput(a)}` : null,
+                        t('recharge.txn.recharge', { lng: 'en' }),
+                        t(`recharge.operator.${account.operator}`, { lng: 'en' }),
+                      ]
+                        .filter(Boolean)
+                        .join(' - '),
+                    )
+                  : null
+              }
+            />
             <div
               role="group"
               aria-label={t('recharge.quick')}
@@ -280,7 +307,7 @@ export function RechargeNewPage() {
                     </span>
                     <OperatorDot operator={r.operator} />
                     <span className="min-w-0 flex-1 truncate tabular-nums">
-                      {num(r.customer_phone ?? '')}
+                      {r.customer_phone ?? ''}
                       {r.customer_name && (
                         <span className="ml-2 text-muted">{r.customer_name}</span>
                       )}

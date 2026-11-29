@@ -20,7 +20,7 @@ import {
 } from '@/db/repos/bridgeRepo';
 import { dhakaDateOf } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
-import { parseSms } from '@/domain/smsParse';
+import { highlightSms, parseSms, type SmsPartKind } from '@/domain/smsParse';
 import { cn } from '@/lib/cn';
 
 const card = 'rounded-xl border border-line bg-surface shadow-card';
@@ -31,6 +31,27 @@ const chip = (on: boolean) =>
       ? 'border-primary bg-primary font-medium text-primary-fg'
       : 'border-line-strong bg-surface text-muted hover:bg-raised hover:text-ink',
   );
+
+/**
+ * How the important parts of a message are shown: larger and bold, each kind in its own colour,
+ * so the amount, the number, the balance and the TrxID can be read at a glance.
+ */
+const BIG = 'text-[1.3em] font-bold tabular-nums';
+const PART: Record<SmsPartKind, string> = {
+  amount: cn(BIG, 'text-accent'),
+  phone: cn(BIG, 'text-warning'),
+  balance: cn(BIG, 'text-success'),
+  trx: cn(BIG, 'rounded bg-raised px-1.5 font-mono tracking-wide text-ink'),
+  fee: 'font-semibold text-ink',
+};
+const DOT: Record<SmsPartKind, string> = {
+  amount: 'bg-accent',
+  phone: 'bg-warning',
+  balance: 'bg-success',
+  trx: 'bg-ink',
+  fee: 'bg-muted',
+};
+const LEGEND: SmsPartKind[] = ['amount', 'phone', 'balance', 'trx'];
 
 /** What the transaction form is given to start with; the person checks and saves it. */
 export interface MfsPrefill {
@@ -75,7 +96,7 @@ export function InboxPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title={t('nav.mfsInbox')} subtitle={t('bridge.inboxHelp')} />
+      <PageHeader title={t('nav.inbox')} subtitle={t('bridge.inboxHelp')} />
       <section className={cn(card, 'mb-4 p-5')}>
         <label htmlFor="paste-sms" className="mb-1 block text-sm font-medium text-muted">
           {t('bridge.pasteLabel')}
@@ -118,97 +139,121 @@ export function InboxPage() {
           />
         </div>
       ) : (
-        <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto">
-          {rows.map((row) => {
-            const p = parseSms(row.sender, row.body);
-            const usable = p.kind === 'cash_in' || p.kind === 'cash_out' || p.kind === 'send_money';
-            const prefill: MfsPrefill = {
-              inboxId: row.id,
-              provider: p.provider,
-              type: usable ? (p.kind as MfsPrefill['type']) : null,
-              phone: p.phone,
-              amount: p.amount,
-              fee: p.kind === 'send_money' ? p.fee : null,
-              trxId: p.trxId,
-            };
-            return (
-              <li key={row.id} className={cn(card, 'p-4', row.status !== 'new' && 'opacity-70')}>
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-muted">
-                      {row.sender && (
-                        <span className="mr-2 font-medium text-ink">{row.sender}</span>
-                      )}
-                      <DateText date={dhakaDateOf(row.received_at)} />{' '}
-                      {withDigits(row.received_at.slice(11, 16), settings.digits)}
-                      {row.status !== 'new' && (
-                        <Badge className="ml-2">{t(`bridge.status.${row.status}`)}</Badge>
-                      )}
-                    </p>
-                    <p className="mt-1 break-words whitespace-pre-wrap">{row.body}</p>
+        <>
+          {/* What the colours in the messages mean. */}
+          <p className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+            {LEGEND.map((kind) => (
+              <span key={kind} className="flex items-center gap-1.5">
+                <span aria-hidden className={cn('size-2.5 rounded-full', DOT[kind])} />
+                {t(`bridge.part.${kind}`)}
+              </span>
+            ))}
+          </p>
+          <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+            {rows.map((row) => {
+              const p = parseSms(row.sender, row.body);
+              const usable =
+                p.kind === 'cash_in' || p.kind === 'cash_out' || p.kind === 'send_money';
+              const prefill: MfsPrefill = {
+                inboxId: row.id,
+                provider: p.provider,
+                type: usable ? (p.kind as MfsPrefill['type']) : null,
+                phone: p.phone,
+                amount: p.amount,
+                fee: p.kind === 'send_money' ? p.fee : null,
+                trxId: p.trxId,
+              };
+              return (
+                <li key={row.id} className={cn(card, 'p-4', row.status !== 'new' && 'opacity-70')}>
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-muted">
+                        {row.sender && (
+                          <span className="mr-2 font-medium text-ink">{row.sender}</span>
+                        )}
+                        <DateText date={dhakaDateOf(row.received_at)} />{' '}
+                        {withDigits(row.received_at.slice(11, 16), settings.digits)}
+                        {row.status !== 'new' && (
+                          <Badge className="ml-2">{t(`bridge.status.${row.status}`)}</Badge>
+                        )}
+                      </p>
+                      <p className="mt-1.5 leading-relaxed break-words whitespace-pre-wrap">
+                        {highlightSms(row.body).map((part, i) =>
+                          part.kind ? (
+                            <span
+                              key={i}
+                              title={t(`bridge.part.${part.kind}`)}
+                              className={PART[part.kind]}
+                            >
+                              {part.text}
+                            </span>
+                          ) : (
+                            part.text
+                          ),
+                        )}
+                      </p>
+                    </div>
+                    {row.status === 'new' && (
+                      <button
+                        type="button"
+                        title={t('bridge.dismiss')}
+                        aria-label={t('bridge.dismiss')}
+                        onClick={() => mark(row, 'dismissed')}
+                        className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink"
+                      >
+                        <X className="size-4.5" aria-hidden />
+                      </button>
+                    )}
                   </div>
-                  {row.status === 'new' && (
-                    <button
-                      type="button"
-                      title={t('bridge.dismiss')}
-                      aria-label={t('bridge.dismiss')}
-                      onClick={() => mark(row, 'dismissed')}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink"
-                    >
-                      <X className="size-4.5" aria-hidden />
-                    </button>
-                  )}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-sm">
-                  <span className="text-muted">{t('bridge.reads')}</span>
-                  {p.provider && (
-                    <Badge tone="accent">
-                      {t(`mfs.provider.${p.provider}`, { defaultValue: p.provider })}
-                    </Badge>
-                  )}
-                  {p.kind && (
-                    <span className="font-medium">
-                      {t(p.kind === 'recharge' ? 'recharge.txn.recharge' : `mfs.txn.${p.kind}`)}
-                    </span>
-                  )}
-                  {p.amount !== null && <MoneyText paisa={p.amount} className="font-semibold" />}
-                  {p.phone && (
-                    <span className="tabular-nums">{withDigits(p.phone, settings.digits)}</span>
-                  )}
-                  {p.trxId && (
-                    <span className="text-muted">
-                      {t('mfs.trxId')} {p.trxId}
-                    </span>
-                  )}
-                  {p.balance !== null && (
-                    <span className="text-muted">
-                      {t('bridge.balanceSays')} <MoneyText paisa={p.balance} />
-                    </span>
-                  )}
-                  {!p.kind && p.amount === null && (
-                    <span className="text-warning">{t('bridge.cantRead')}</span>
-                  )}
-                  {row.status === 'new' && (
-                    <span className="ml-auto flex gap-2">
-                      <Button variant="outline" onClick={() => mark(row, 'done')}>
-                        {t('bridge.alreadyDone')}
-                      </Button>
-                      {/* Only a cash in, cash out or send money can be written from here. A
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-sm">
+                    <span className="text-muted">{t('bridge.reads')}</span>
+                    {p.provider && (
+                      <Badge tone="accent">
+                        {t(`mfs.provider.${p.provider}`, { defaultValue: p.provider })}
+                      </Badge>
+                    )}
+                    {p.kind && (
+                      <span className="font-medium">
+                        {t(p.kind === 'recharge' ? 'recharge.txn.recharge' : `mfs.txn.${p.kind}`)}
+                      </span>
+                    )}
+                    {p.amount !== null && <MoneyText paisa={p.amount} className="font-semibold" />}
+                    {p.phone && <span className="tabular-nums">{p.phone}</span>}
+                    {p.trxId && (
+                      <span className="text-muted">
+                        {t('mfs.trxId')} {p.trxId}
+                      </span>
+                    )}
+                    {p.balance !== null && (
+                      <span className="text-muted">
+                        {t('bridge.balanceSays')} <MoneyText paisa={p.balance} />
+                      </span>
+                    )}
+                    {!p.kind && p.amount === null && (
+                      <span className="text-warning">{t('bridge.cantRead')}</span>
+                    )}
+                    {row.status === 'new' && (
+                      <span className="ml-auto flex gap-2">
+                        <Button variant="outline" onClick={() => mark(row, 'done')}>
+                          {t('bridge.alreadyDone')}
+                        </Button>
+                        {/* Only a cash in, cash out or send money can be written from here. A
                           commission or recharge message would open as a "cash in" and move
                           the wallet the wrong way. */}
-                      {usable && (
-                        <Button onClick={() => navigate('/mfs/new', { state: { prefill } })}>
-                          {t('bridge.record')}
-                          <ArrowRight className="size-4.5" aria-hidden />
-                        </Button>
-                      )}
-                    </span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                        {usable && (
+                          <Button onClick={() => navigate('/mfs/new', { state: { prefill } })}>
+                            {t('bridge.record')}
+                            <ArrowRight className="size-4.5" aria-hidden />
+                          </Button>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </div>
   );

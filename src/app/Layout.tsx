@@ -22,6 +22,7 @@ import { PulseDot } from '@/components/PulseDot';
 import { DateText } from '@/components/values';
 import { useAlerts } from '@/features/dashboard/useAlerts';
 import { ALERT_LIST_ROUTE, ALERT_SEVERITY } from '@/domain/alerts';
+import { countNewInbox } from '@/db/repos/bridgeRepo';
 import { withDigits } from '@/domain/digits';
 import { APP_NAME, APP_NAME_BN } from '@/config/app';
 import type { DisplaySettings } from '@/config/settings';
@@ -32,7 +33,7 @@ import { currentSyncManager } from '@/sync/manager';
 import { useSync } from '@/sync/useSync';
 import { totalDue } from '@/db/repos/customersRepo';
 import { useApp } from './appContext';
-import { NAV_ITEMS, type NavItem } from './nav';
+import { INBOX_PATH, NAV_ITEMS, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { UpdateChip } from '@/features/update/UpdateChip';
 import { NoticeTicker } from './NoticeTicker';
@@ -89,6 +90,7 @@ function SidebarItem({
             )}
             <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
             {!collapsed && <span className="flex-1">{t(item.labelKey)}</span>}
+            {item.path === INBOX_PATH && <InboxCount collapsed={collapsed} />}
             {hasDue && !open && children?.some((c) => c.path === DUES_PATH) && (
               <PulseDot
                 label={t('customers.hasDue')}
@@ -399,6 +401,36 @@ function Topbar() {
         ))}
       </div>
     </header>
+  );
+}
+
+/** New SMS texts waiting in the inbox: a number on its menu (a dot when the menu is narrow). */
+function InboxCount({ collapsed }: { collapsed: boolean }) {
+  const { t } = useTranslation();
+  const { ctx } = useApp();
+  const { settings } = useSettings();
+  const { data: count = 0 } = useQuery({
+    queryKey: ['bridge', 'inbox', 'count'],
+    queryFn: () => countNewInbox(ctx.db),
+  });
+  if (count === 0) return null;
+  const label = t('bridge.inboxNew', { count: withDigits(String(count), settings.digits) });
+  return collapsed ? (
+    <span
+      role="status"
+      aria-label={label}
+      title={label}
+      className="absolute top-2 right-2 size-2.5 rounded-full bg-accent"
+    />
+  ) : (
+    <span
+      role="status"
+      aria-label={label}
+      title={label}
+      className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white tabular-nums"
+    >
+      {withDigits(String(count > 99 ? '99+' : count), settings.digits)}
+    </span>
   );
 }
 

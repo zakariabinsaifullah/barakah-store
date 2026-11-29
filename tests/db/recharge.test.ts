@@ -294,6 +294,17 @@ describe('flexiload', () => {
     expect((await getRechargeAccount(db, robi))!.dial_template).toBeNull();
   });
 
+  it('files an SMS under the time the phone received it, unless that time is not believable', async () => {
+    // The helper app sends the time the phone got the message; a time in the future is ignored.
+    const now = new Date('2026-11-29T10:00:00Z');
+    await addInboxSms(db, { body: 'held', at: now.getTime() - 3_600_000 }, now);
+    await addInboxSms(db, { body: 'bad clock', at: now.getTime() + 86_400_000 }, now);
+    const times = Object.fromEntries(
+      (await listInbox(db, 'all')).map((m) => [m.body, m.received_at.slice(0, 16)]),
+    );
+    expect(times).toMatchObject({ held: '2026-11-29T15:00', 'bad clock': '2026-11-29T16:00' });
+  });
+
   it('keeps each SMS once in the inbox and remembers what was done with it', async () => {
     expect(await addInboxSms(db, { sender: 'bKash', body: ' Cash In Tk 500 ' })).toBe(true);
     expect(await addInboxSms(db, { sender: 'bKash', body: 'Cash In Tk 500' })).toBe(false); // the same again

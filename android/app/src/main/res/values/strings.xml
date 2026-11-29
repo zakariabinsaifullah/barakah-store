@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bangla is the default language. English is in values-en. -->
+<resources>
+    <string name="app_name">বারাকাহ হেল্পার</string>
+    <string name="brand_name">বারাকাহ স্টোর</string>
+    <string name="brand_sub">ফোন হেল্পার</string>
+
+    <string name="nav_home">হোম</string>
+    <string name="nav_dial">ডায়াল</string>
+    <string name="nav_messages">বার্তা</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <string name="pill_connected">যুক্ত</string>
+    <string name="pill_off">যুক্ত নয়</string>
+    <string name="pill_search">খোঁজা হচ্ছে</string>
+    <string name="pill_problem">সমস্যা</string>
+
+    <string name="status_not_paired">এখনো কম্পিউটারের সাথে যুক্ত হয়নি</string>
+    <string name="status_checking">কম্পিউটার খোঁজা হচ্ছে…</string>
+    <string name="status_connected">কম্পিউটারের সাথে যুক্ত আছে</string>
+    <string name="status_unreachable">কম্পিউটার পাওয়া যাচ্ছে না</string>
+    <string name="status_wrong_code">জোড়া লাগানোর কোড মিলছে না</string>
+    <string name="status_not_ours">এই ঠিকানায় বারাকাহ স্টোর নেই</string>
+
+    <string name="help_not_paired">কম্পিউটারে বারাকাহ স্টোর খুলে সেটিংস → ফোন ব্রিজ চালু করুন, তারপর সেখানকার কিউআর কোড স্ক্যান করুন। ফোন ও কম্পিউটার একই ওয়াই-ফাইতে থাকতে হবে।</string>
+    <string name="help_checking">একটু অপেক্ষা করুন।</string>
+    <string name="help_connected">বার্তা ও ডায়ালের কোড নিজে থেকে আসা-যাওয়া করবে।</string>
+    <string name="help_unreachable">দোকানের ওয়াই-ফাই চালু আছে? কম্পিউটারে বারাকাহ স্টোর খোলা ও ফোন ব্রিজ চালু আছে? সব ঠিক থাকলে কিউআর আবার স্ক্যান করুন।</string>
+    <string name="help_wrong_code">কম্পিউটারে নতুন কোড বানানো হয়েছে। কিউআর আবার স্ক্যান করুন।</string>
+    <string name="help_not_ours">কিউআর আবার স্ক্যান করুন।</string>
+
+    <string name="stat_codes">ডায়ালের কোড</string>
+    <string name="stat_waiting">বার্তা অপেক্ষায়</string>
+    <string name="stat_sent">বার্তা পাঠানো</string>
+
+    <string name="setup_title">সেটআপ</string>
+    <string name="check_pair">কম্পিউটারের সাথে যুক্ত করা</string>
+    <string name="check_pair_todo">কম্পিউটারের কিউআর কোড স্ক্যান করুন</string>
+    <string name="check_sms">এসএমএস পড়ার অনুমতি</string>
+    <string name="check_sms_todo">না দিলে বার্তা নিজে থেকে যাবে না</string>
+    <string name="check_notify">নোটিফিকেশন</string>
+    <string name="check_notify_todo">না দিলে কোড এলে ফোন জানাবে না</string>
+    <string name="check_battery">ব্যাটারি সাশ্রয় থেকে বাদ</string>
+    <string name="check_battery_todo">না দিলে ফোন অ্যাপটি বন্ধ করে দিতে পারে</string>
+    <string name="check_done">হয়ে গেছে</string>
+    <string name="action_scan">স্ক্যান</string>
+    <string name="action_allow">অনুমতি দিন</string>
+    <string name="action_fix">ঠিক করুন</string>
+
+    <string name="scan_qr">কিউআর স্ক্যান করুন</string>
+    <string name="scan_again">কিউআর আবার স্ক্যান করুন</string>
+    <string name="scan_prompt">কম্পিউটারের পর্দার কিউআর কোডটি ফ্রেমের ভিতরে ধরুন</string>
+    <string name="type_address">ঠিকানা হাতে লিখুন</string>
+    <string name="type_address_help">ক্যামেরা কাজ না করলে: কিউআরের নিচে লেখা ঠিকানাটি হুবহু লিখুন</string>
+    <string name="send_test">পরীক্ষার বার্তা পাঠান</string>
+    <string name="send_test_help">কম্পিউটারের \"এসএমএস ইনবক্স\"-এ একটি পরীক্ষার বার্তা যাবে।</string>
+    <string name="test_body">পরীক্ষা: বারাকাহ হেল্পার থেকে পাঠানো বার্তা</string>
+    <string name="test_sent">পাঠানো হয়েছে। কম্পিউটারের \"এসএমএস ইনবক্স\" দেখুন।</string>
+    <string name="test_failed">পাঠানো যায়নি। কম্পিউটার পাওয়া যাচ্ছে না।</string>
+    <string name="bad_code">এটি বারাকাহ স্টোরের কিউআর নয়। কম্পিউটারে সেটিংস → ফোন ব্রিজের কিউআর দেখান।</string>
+    <string name="paired">যুক্ত হয়েছে</string>
+    <string name="ok">ঠিক আছে</string>
+    <string name="cancel">বাতিল</string>
+    <string name="saved">সেভ হয়েছে</string>
+
+    <string name="dial_card_title">ডায়াল করার কোড</string>
+    <string name="dial_help">কম্পিউটারে রিচার্জ, ক্যাশ ইন বা সেন্ড মানি সেভ করলে তা এখানে ও নোটিফিকেশনে আসে। চাপলে ডায়ালার খোলে; পিন দিয়ে কল আপনি নিজে চাপবেন।</string>
+    <string name="dial_empty_title">কোনো কোড অপেক্ষায় নেই</string>
+    <string name="dial_empty_text">কম্পিউটারে রিচার্জ, ক্যাশ ইন বা সেন্ড মানি সেভ করলে এখানে দেখাবে।</string>
+    <string name="dial_open">ডায়ালার খুলুন</string>
+    <string name="dial_copy">নম্বর কপি করুন</string>
+    <string name="dial_copied">নম্বর কপি হয়েছে</string>
+    <string name="dial_copied_paste">%1$s কপি হয়েছে — মেনুতে নম্বর চাইলে পেস্ট করুন</string>
+    <string name="dial_scan">কিউআর স্ক্যান করুন</string>
+    <string name="dial_scanned">কিউআর থেকে স্ক্যান করা</string>
+    <string name="dial_close">সরিয়ে দিন</string>
+    <string name="dial_title">ডায়াল করার কোড</string>
+    <string name="dial_tap">চাপলে ডায়ালার খুলবে</string>
+    <string name="no_dialler">এই ফোনে ডায়ালার পাওয়া যায়নি।</string>
+
+    <string name="sms_title">এসএমএস পাঠানো</string>
+    <string name="sms_on">চালু আছে। বিকাশ, নগদ, রকেট ও রিচার্জের নতুন বার্তা নিজে থেকে কম্পিউটারের \"এসএমএস ইনবক্স\"-এ যায়। গোপন কোডের (OTP) বার্তা কখনো পাঠানো হয় না।</string>
+    <string name="sms_off">এসএমএস পড়ার অনুমতি দেওয়া হয়নি, তাই বার্তা নিজে থেকে যাবে না।</string>
+    <string name="sms_grant">অনুমতি দিন</string>
+    <string name="sms_blocked_title">অনুমতি দেওয়া যায়নি</string>
+    <string name="sms_blocked_body">ফাইল থেকে ইনস্টল করা অ্যাপে অ্যান্ড্রয়েড এই অনুমতি শুরুতে আটকে রাখে। এভাবে চালু করুন:\n\n১. নিচের বোতাম চেপে অ্যাপের সেটিংস খুলুন।\n২. উপরের ডান কোণের তিন ফোঁটা (⋮) চেপে \"Allow restricted settings\" বেছে নিন।\n৩. Permissions → SMS → Allow দিন।\n৪. এই অ্যাপে ফিরে আসুন।</string>
+    <string name="open_app_settings">অ্যাপের সেটিংস খুলুন</string>
+    <string name="msg_last">শেষ পাঠানো: %1$s</string>
+    <string name="never">এখনো হয়নি</string>
+    <string name="recent_heading">সর্বশেষ বার্তা</string>
+    <string name="recent_empty_title">এখনো কোনো বার্তা আসেনি</string>
+    <string name="recent_empty_text">বিকাশ, নগদ, রকেট বা রিচার্জের বার্তা ফোনে এলে এখানে দেখাবে।</string>
+    <string name="recent_privacy">এখানে শুধু প্রেরকের নাম ও সময় দেখায়। বার্তার লেখা অ্যাপে রাখা হয় না।</string>
+    <string name="decision_FORWARD">কম্পিউটারে গেছে</string>
+    <string name="decision_NOT_LISTED">তালিকায় নেই</string>
+    <string name="decision_SWITCHED_OFF">বন্ধ রাখা</string>
+    <string name="decision_OTP">গোপন কোড, যায়নি</string>
+    <string name="decision_NOT_RECHARGE">রিচার্জের নয়</string>
+
+    <string name="senders">কার বার্তা পাঠানো হবে</string>
+    <string name="senders_on">%1$d টির মধ্যে %2$d টি চালু</string>
+    <string name="senders_add">অন্য প্রেরক যোগ করুন</string>
+    <string name="senders_add_help">বার্তার উপরে প্রেরকের যে নাম বা নম্বর দেখা যায় তা লিখুন। একাধিক হলে কমা দিয়ে আলাদা করুন।</string>
+    <string name="senders_none">কেউ যোগ করা হয়নি</string>
+    <string name="group_bkash">বিকাশ</string>
+    <string name="group_nagad">নগদ</string>
+    <string name="group_rocket">রকেট</string>
+    <string name="group_upay">উপায়</string>
+    <string name="group_othermfs">অন্যান্য মোবাইল ব্যাংকিং</string>
+    <string name="group_gp">গ্রামীণফোন (রিচার্জ)</string>
+    <string name="group_robi">রবি / এয়ারটেল (রিচার্জ)</string>
+    <string name="group_banglalink">বাংলালিংক (রিচার্জ)</string>
+    <string name="group_teletalk">টেলিটক (রিচার্জ)</string>
+
+    <string name="set_section_computer">কম্পিউটার</string>
+    <string name="set_computer">যুক্ত কম্পিউটার</string>
+    <string name="computer_none">কোনো কম্পিউটারের সাথে যুক্ত নয়</string>
+    <string name="computer_sub">%1$s\nশেষ যোগাযোগ: %2$s</string>
+    <string name="computer_version">%1$s · সংস্করণ %2$s</string>
+    <string name="set_scan_sub">কম্পিউটারের সেটিংস → ফোন ব্রিজের কোড</string>
+    <string name="set_unpair">সংযোগ বিচ্ছিন্ন করুন</string>
+    <string name="set_unpair_sub">এই ফোন আর কম্পিউটারে কিছু পাঠাবে না</string>
+    <string name="unpair_title">সংযোগ বিচ্ছিন্ন করবেন?</string>
+    <string name="unpair_body">এই ফোন কম্পিউটারের ঠিকানা ভুলে যাবে। আবার যুক্ত করতে কিউআর স্ক্যান করতে হবে। অপেক্ষায় থাকা বার্তা ফোনেই থাকবে।</string>
+    <string name="unpaired">সংযোগ বিচ্ছিন্ন হয়েছে</string>
+    <string name="set_section_messages">বার্তা</string>
+    <string name="set_section_permissions">অনুমতি</string>
+    <string name="perm_on">দেওয়া আছে</string>
+    <string name="perm_off">দেওয়া হয়নি — চাপুন</string>
+    <string name="set_section_app">অ্যাপ</string>
+    <string name="set_language">ভাষা</string>
+    <string name="lang_system">ফোনের ভাষা অনুযায়ী</string>
+    <string name="lang_bn">বাংলা</string>
+    <string name="lang_en">English (ইংরেজি)</string>
+    <string name="set_privacy">অ্যাপ কী পাঠায়, কী পাঠায় না</string>
+    <string name="set_privacy_sub">আপনার বার্তার নিরাপত্তা</string>
+    <string name="privacy_body">• অ্যাপ শুধু দোকানের ওয়াই-ফাই দিয়ে আপনার কম্পিউটারের সাথে কথা বলে; ইন্টারনেটে কিছু পাঠায় না।\n\n• শুধু মোবাইল ব্যাংকিং ও মোবাইল অপারেটরের বার্তা পাঠানো হয়; অপারেটরের ক্ষেত্রে শুধু রিচার্জের বার্তা।\n\n• গোপন কোড (OTP), ভেরিফিকেশন কোড বা পিনের বার্তা কখনো ফোন থেকে বের হয় না।\n\n• অ্যাপ নিজে কল করে না, টাকা পাঠায় না, পিন জানে না। ডায়ালার শুধু খোলে; কল আপনি চাপেন।\n\n• পুরনো বার্তা পড়ে না, নিজে বার্তা পাঠায় না, কন্টাক্ট বা লোকেশন দেখে না।</string>
+    <string name="about_version">সংস্করণ %1$s</string>
+
+    <string name="channel_status">কম্পিউটারের সাথে যোগাযোগ</string>
+    <string name="channel_dial">ডায়াল করার কোড</string>
+</resources>

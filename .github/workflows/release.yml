@@ -80,6 +80,8 @@ jobs:
             - Linux (Ubuntu 22.04+): `.AppImage` অথবা `.deb`
 
             আগে থেকে ইনস্টল করা থাকলে অ্যাপের ভিতর থেকেই আপডেট করা যায় (সেটিংস → অ্যাপ আপডেট)।
+
+            অ্যান্ড্রয়েড ফোনের হেল্পার অ্যাপ (ঐচ্ছিক): `barakah-helper-*-release.apk`; নিয়ম: docs/ANDROID_HELPER_BN.md
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
@@ -121,3 +123,61 @@ jobs:
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/deb/*.deb
+
+  # The Android helper app (PLAN §20): a signed APK attached to the same draft release.
+  # It is signed with the shop's own key, kept in the repository secrets HELPER_KEYSTORE_BASE64
+  # and HELPER_KEYSTORE_PASSWORD. An update only installs over an older copy when it is signed
+  # with the same key, so that key must never be replaced.
+  # Until those two secrets exist this job is skipped; the desktop installers are not affected.
+  android:
+    name: Android helper (APK)
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.HELPER_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is the signing key there?
+        id: key
+        shell: bash
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/helper-release.jks"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::HELPER_KEYSTORE_BASE64 is not set: the Android helper APK was not built."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Test and build the APK
+        if: steps.key.outputs.present == 'true'
+        working-directory: android
+        env:
+          HELPER_KEYSTORE_FILE: ${{ runner.temp }}/helper-release.jks
+          HELPER_KEYSTORE_PASSWORD: ${{ secrets.HELPER_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Attach to the draft release
+        if: steps.key.outputs.present == 'true' && startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" android/app/build/outputs/apk/release/*.apk --clobber
+
+      - name: Keep the APK as an artifact
+        if: steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: barakah-helper-apk
+          if-no-files-found: error
+          retention-days: 14
+          path: android/app/build/outputs/apk/release/*.apk
+

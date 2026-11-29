@@ -4,7 +4,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'src-tauri/target', 'src-tauri/gen'] },
+  // android/ is the Kotlin helper app (PLAN §20): nothing there is JavaScript of ours.
+  { ignores: ['dist', 'node_modules', 'src-tauri/target', 'src-tauri/gen', 'android'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

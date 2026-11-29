@@ -38,6 +38,7 @@ import {
 import { addDays, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
 import { paisaToInput, toPaisa } from '@/domain/money';
+import { buildDialCode, isValidMenuCode, MFS_MENU_CODES } from '@/domain/smsParse';
 import { cn } from '@/lib/cn';
 import { AccountName, card, chip } from './shared';
 import { DeleteDialog } from '@/components/DeleteDialog';
@@ -67,6 +68,12 @@ function AccountForm({
   const [rateOut, setRateOut] = useState(money(account?.cash_out_rate));
   const [low, setLow] = useState(money(account?.low_alert));
   const [active, setActive] = useState(account ? !!account.is_active : true);
+  const [dialCode, setDialCode] = useState(account?.dial_template ?? '');
+  const dialBad = !!dialCode.trim() && !isValidMenuCode(dialCode);
+  const usualCode = MFS_MENU_CODES[provider];
+  // With {number} in the code, the phone's dialler gets the customer's number already typed.
+  const dialSample =
+    dialCode.includes('{') && !dialBad ? buildDialCode(dialCode, '01711111111', 50000) : null;
   const parse = (text: string) => (text.trim() ? toPaisa(text) : 0);
   // Empty is fine (add it later); anything typed must be a real mobile number.
   const numberBad = !!number.trim() && !normalisePhone(number);
@@ -78,7 +85,7 @@ function AccountForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (i === null || o === null || l === null || numberBad) return;
+        if (i === null || o === null || l === null || numberBad || dialBad) return;
         const input = {
           provider,
           account_type: accountType,
@@ -88,6 +95,7 @@ function AccountForm({
           cash_out_rate: o,
           low_alert: l > 0 ? l : null,
           note: account?.note ?? null,
+          dial_template: dialCode,
         };
         void save(() =>
           account
@@ -154,6 +162,22 @@ function AccountForm({
           onChange={(e) => setLow(e.target.value)}
           error={l === null ? 'errors.badAmount' : undefined}
           hint={t('mfs.lowAlertHint')}
+        />
+        <TextField
+          className="col-span-2 [&_input]:font-mono"
+          label={t('mfs.dialCode')}
+          value={dialCode}
+          onChange={(e) => setDialCode(e.target.value)}
+          placeholder={usualCode ?? '*247#'}
+          spellCheck={false}
+          error={dialBad ? 'errors.badMenuCode' : undefined}
+          hint={
+            dialSample
+              ? `${t('bridge.dialSample')} ${dialSample.code}${dialSample.needsPin ? ` (${t('bridge.pinByHand')})` : ''}`
+              : usualCode
+                ? t('mfs.dialCodeHintUsual', { code: usualCode })
+                : t('mfs.dialCodeHint')
+          }
         />
         {account && (
           <CheckField

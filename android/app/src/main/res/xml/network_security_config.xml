@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The shop computer is reached over plain HTTP on the local Wi-Fi (it has no certificate).
+  Android cannot limit clear text to "private addresses only" here, so the app itself refuses
+  any address that is not on a home/shop network (see Pairing.kt).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

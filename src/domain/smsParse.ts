@@ -105,3 +105,99 @@ export function buildDialCode(
   const at = filled.indexOf('{pin}');
   return at < 0 ? { code: filled, needsPin: false } : { code: filled.slice(0, at), needsPin: true };
 }
+
+// ───────── showing a message with its important parts marked ─────────
+
+export type SmsPartKind = 'amount' | 'fee' | 'balance' | 'phone' | 'trx';
+
+export interface SmsPart {
+  text: string;
+  /** What this piece is; undefined for ordinary words. */
+  kind?: SmsPartKind;
+}
+
+const D = '[0-9০-৯]';
+const NUM = `${D}[0-9০-৯,]*(?:\\.${D}{1,2})?`;
+/** "Tk 1,500.00", "৳ ৫০", and the Bangla order "৫০ টাকা". */
+const MONEY_ANY = `(?:(?:tk|bdt|৳|টাকা)\\.?\\s*${NUM}|${NUM}\\s*(?:টাকা|taka|tk\\b))`;
+
+/**
+ * Splits a message into pieces so the screen can make the parts a shopkeeper looks for stand
+ * out: the amount, the mobile number, the balance and the TrxID. The text itself is never
+ * changed: joining the pieces gives the message back exactly.
+ */
+export function highlightSms(body: string): SmsPart[] {
+  const marks: { start: number; end: number; kind: SmsPartKind }[] = [];
+  const free = (start: number, end: number) => marks.every((m) => end <= m.start || start >= m.end);
+  // Earlier rules win where two would mark the same characters.
+  const mark = (pattern: RegExp, kind: SmsPartKind, group = 0) => {
+    for (const m of body.matchAll(pattern)) {
+      const piece = m[group];
+      if (piece === undefined || m.index === undefined) continue;
+      // The wanted group is always the last thing in the match.
+      const start = group === 0 ? m.index : m.index + m[0].length - piece.length;
+      if (free(start, start + piece.length)) marks.push({ start, end: start + piece.length, kind });
+    }
+  };
+  mark(/(?:trx\s*id|txn\s*id|trans(?:action)?\s*id)\s*[:-]?\s*([A-Za-z0-9]{6,})/gi, 'trx', 1);
+  mark(
+    new RegExp(`(?:balance|ব্যালেন্স)\\s*(?:is)?\\s*[:\\-]?\\s*(${MONEY_ANY})`, 'gi'),
+    'balance',
+    1,
+  );
+  mark(
+    new RegExp(`(?:^|[^a-z])(?:fee|charge|ফি|চার্জ)\\s*[:\\-]?\\s*(${MONEY_ANY})`, 'gi'),
+    'fee',
+    1,
+  );
+  mark(new RegExp(`(?:\\+?(?:88|৮৮))?[0০][1১][3-9৩-৯]${D}{8}(?!${D})`, 'g'), 'phone');
+  mark(new RegExp(MONEY_ANY, 'gi'), 'amount');
+
+  marks.sort((a, b) => a.start - b.start);
+  const parts: SmsPart[] = [];
+  let at = 0;
+  for (const m of marks) {
+    if (m.start > at) parts.push({ text: body.slice(at, m.start) });
+    parts.push({ text: body.slice(m.start, m.end), kind: m.kind });
+    at = m.end;
+  }
+  if (at < body.length) parts.push({ text: body.slice(at) });
+  return parts;
+}
+
+// ───────── the menu code the phone dials for mobile banking ─────────
+
+/**
+ * The providers' own menu codes. Mobile banking is done step by step inside that menu (choose
+ * cash in, type the number, the amount, the PIN), so unlike a recharge there is no single code
+ * that carries the number: the phone opens the menu and shows the number to type.
+ */
+export const MFS_MENU_CODES: Record<string, string> = {
+  bkash: '*247#',
+  nagad: '*167#',
+  rocket: '*322#',
+  upay: '*268#',
+};
+
+/** A dial code of the shop's own: `*247#`, or with `{number}` / `{amount}` / `{pin}` in it. */
+export function isValidMenuCode(code: string): boolean {
+  return /^\*[0-9*#]*(?:\{(?:number|amount|pin)\}[0-9*#]*)*$/.test(code.trim());
+}
+
+/** The code to dial for a wallet: the shop's own if one is set, else the provider's usual one. */
+export function mfsDialTemplate(provider: string, own: string | null | undefined): string | null {
+  return own?.trim() || MFS_MENU_CODES[provider] || null;
+}
+
+// ───────── a QR code the helper app can scan ─────────
+
+/**
+ * What the QR next to a number holds: the number, the code to dial (may be empty) and a short
+ * line saying what it is for. The helper app's scanner reads it and offers "open the dialler"
+ * and "copy the number". It works with no Wi-Fi at all: the phone only looks at the screen.
+ * Format: `BKS1|<number>|<dial code>|<label>`.
+ */
+export function dialQrText(number: string, code: string | null, label: string): string {
+  const clean = (text: string) => text.replace(/[|\r\n]/g, ' ').trim();
+  return ['BKS1', clean(number), clean(code ?? ''), clean(label)].join('|');
+}

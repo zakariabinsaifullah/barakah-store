@@ -4,7 +4,15 @@ import { newId } from '@/domain/ids';
 import { formatQty, toBaseUnits } from '@/domain/qty';
 import { soundKeys, soundPattern, soundText } from '@/domain/phonetic';
 import { groupNumber, lastFour, spokenNumber } from '@/domain/numberSpeak';
-import { buildDialCode, isValidDialTemplate, parseSms } from '@/domain/smsParse';
+import {
+  buildDialCode,
+  dialQrText,
+  highlightSms,
+  isValidDialTemplate,
+  isValidMenuCode,
+  mfsDialTemplate,
+  parseSms,
+} from '@/domain/smsParse';
 import { buildSearchText, likePattern, normaliseSearch } from '@/domain/search';
 import { parseDisplaySettings } from '@/config/settings';
 import bn from '@/i18n/bn.json';
@@ -126,6 +134,56 @@ describe('search by sound', () => {
 });
 
 describe('sms reading and dial codes', () => {
+  it('writes the QR text the helper app scans', () => {
+    expect(dialQrText('01712345678', '*123*01712345678*50*', 'Tk 50 · Recharge · GP')).toBe(
+      'BKS1|01712345678|*123*01712345678*50*|Tk 50 · Recharge · GP',
+    );
+    // No code yet, and a label that would break the format.
+    expect(dialQrText('01712345678', null, 'a|b\nc')).toBe('BKS1|01712345678||a b c');
+  });
+
+  it('finds the menu code to dial for a mobile-banking wallet', () => {
+    // The shop's own code wins; otherwise the provider's usual one; unknown providers have none.
+    expect(mfsDialTemplate('bkash', null)).toBe('*247#');
+    expect(mfsDialTemplate('nagad', '')).toBe('*167#');
+    expect(mfsDialTemplate('bkash', ' *247*1# ')).toBe('*247*1#');
+    expect(mfsDialTemplate('cellfin', null)).toBeNull();
+    expect(buildDialCode('*247#', '01712345678', 50000)).toEqual({
+      code: '*247#',
+      needsPin: false,
+    });
+    for (const ok of ['*247#', '*322#', '*247*{number}*{amount}#'])
+      expect(isValidMenuCode(ok)).toBe(true);
+    for (const bad of ['247', 'tel:*247#', '*247# x', '01712345678']) {
+      expect(isValidMenuCode(bad)).toBe(false);
+    }
+  });
+
+  it('marks the amount, number, balance and TrxID without changing the message', () => {
+    const body =
+      'Cash In Tk 1,500.00 to 01811111111 successful. Fee Tk 5.00. Balance Tk 48,500.00. TrxID 9AB12CD3EF at 28/11/2026';
+    const parts = highlightSms(body);
+    expect(parts.map((p) => p.text).join('')).toBe(body);
+    expect(parts.filter((p) => p.kind).map((p) => [p.kind, p.text])).toEqual([
+      ['amount', 'Tk 1,500.00'],
+      ['phone', '01811111111'],
+      ['fee', 'Tk 5.00'],
+      ['balance', 'Tk 48,500.00'],
+      ['trx', '9AB12CD3EF'],
+    ]);
+    // Bangla digits and the Bangla word order; "Recharge" is not a charge.
+    expect(
+      highlightSms('Recharge ৫০ টাকা ০১৭১১১১১১১১ নম্বরে সফল। ব্যালেন্স ৳ ৪,৯৫০')
+        .filter((p) => p.kind)
+        .map((p) => [p.kind, p.text]),
+    ).toEqual([
+      ['amount', '৫০ টাকা'],
+      ['phone', '০১৭১১১১১১১১'],
+      ['balance', '৳ ৪,৯৫০'],
+    ]);
+    expect(highlightSms('কাল দোকানে আসব')).toEqual([{ text: 'কাল দোকানে আসব' }]);
+  });
+
   // These messages are made up in the usual style; real wording differs by provider and changes.
   it('picks out what it recognises and leaves the rest empty', () => {
     expect(

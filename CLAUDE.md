@@ -35,6 +35,7 @@ Offline-first desktop app (Tauri 2 + React/TS + SQLite, sync via Firebase Firest
 - `npm run typecheck`, `npm run lint`, `npm run build`
 - `npm run seed:demo` — demo data for manual testing
 - `cd src-tauri && cargo check && cargo test`
+- Android helper app (PLAN §20), in `android/`: `export JAVA_HOME=/opt/homebrew/opt/openjdk@17 ANDROID_HOME=/opt/homebrew/share/android-commandlinetools` then `cd android && ./gradlew testDebugUnitTest assembleDebug` — the APK is in `android/app/build/outputs/apk/debug/` (`assembleRelease` → `…/apk/release/`, signed when `android/keystore.properties` exists). To try it on this Mac: `$ANDROID_HOME/emulator/emulator -avd helper`, then `adb install -r <apk>`; fake SMS with `adb emu sms send bKash "…"`; the Mac's phone bridge is `http://10.0.2.2:17872/b/<code>/` from inside the emulator
 
 ## Key files
 - `src-tauri/src/db.rs` — `db_query`, `db_batch`, migrations

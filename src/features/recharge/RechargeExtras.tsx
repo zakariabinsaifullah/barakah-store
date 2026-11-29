@@ -118,9 +118,7 @@ export function CustomerRechargeSection({ customerId }: { customerId: string }) 
                   {!!r.voided && <Badge tone="danger">{t('mfs.voided')}</Badge>}
                 </span>
               </td>
-              <td className={cn(td, 'tabular-nums')}>
-                {withDigits(r.customer_phone ?? '—', settings.digits)}
-              </td>
+              <td className={cn(td, 'tabular-nums')}>{r.customer_phone ?? '—'}</td>
               <td className={cn(td, 'text-right')}>
                 <MoneyText paisa={r.amount} className="font-medium" />
               </td>

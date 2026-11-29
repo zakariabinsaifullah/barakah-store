@@ -91,7 +91,7 @@ const PAGES: Record<string, ReactNode> = {
   '/mfs/new': <MfsTxnPage />,
   '/mfs/list': <MfsListPage />,
   '/mfs/wallets': <MfsWalletsPage />,
-  '/mfs/inbox': <InboxPage />,
+  '/inbox': <InboxPage />,
   '/mfs/agents': <MfsAgentsPage />,
   '/companies/mfs': <CompaniesPage key="mfs" group="mfs" />,
   '/companies/recharge': <CompaniesPage key="recharge" group="recharge" />,
@@ -128,6 +128,8 @@ export const router = createHashRouter([
       { path: 'cash', element: <Navigate to="/cash/shop" replace /> },
       { path: 'costs', element: <Navigate to="/costs/monthly" replace /> },
       { path: 'mfs', element: <Navigate to="/mfs/new" replace /> },
+      // The inbox used to be a sub-menu of mobile banking.
+      { path: 'mfs/inbox', element: <Navigate to="/inbox" replace /> },
       { path: 'recharge', element: <Navigate to="/recharge/new" replace /> },
       { path: 'companies/:id', element: <CompanyDetailPage /> },
     ],

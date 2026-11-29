@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same brand colours as the Barakah Store desktop app: navy, blue, and the gold of the logo. -->
+<resources>
+    <color name="brand_navy">#14274F</color>
+    <color name="brand_navy_dark">#0C1A36</color>
+    <color name="brand_blue">#3B6FE0</color>
+    <color name="brand_gold">#E3BE72</color>
+    <color name="header_muted">#A3B3D1</color>
+
+    <color name="background">#F3F5FA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="ink">#0F1C36</color>
+    <color name="muted">#4B5873</color>
+    <color name="line">#E0E6F0</color>
+    <color name="line_strong">#CBD4E2</color>
+
+    <color name="ok">#15803D</color>
+    <color name="ok_bg">#E3F4E8</color>
+    <color name="warn">#B45309</color>
+    <color name="warn_bg">#FCEFD9</color>
+    <color name="bad">#B91C1C</color>
+    <color name="bad_bg">#FBE4E4</color>
+    <color name="info_bg">#E4ECFB</color>
+    <color name="neutral_bg">#E9EDF4</color>
+</resources>
