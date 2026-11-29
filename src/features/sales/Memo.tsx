@@ -6,7 +6,7 @@ import { useSettings } from '@/app/settingsContext';
 import { useSaleSettings, useShop } from '@/app/useShopData';
 import { getCustomer } from '@/db/repos/customersRepo';
 import { getSale, returnValue, type SaleItemDetail } from '@/db/repos/salesRepo';
-import { dhakaDateOf, formatDate } from '@/domain/dates';
+import { dhakaDateOf, formatDate, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
 import { formatTaka } from '@/domain/money';
 import { formatQty } from '@/domain/qty';
@@ -119,11 +119,16 @@ export function MemoPrint({ saleId, onDone }: { saleId: string; onDone: () => vo
             <tbody>
               {(
                 [
+                  // The rows above show prices before any discount, so the discount line has
+                  // to hold both the per-item discounts and the discount on the whole memo.
                   [
                     t('term.discount'),
-                    detail.sale.subtotal - detail.sale.total + detail.sale.round_off,
+                    detail.items.reduce((n, i) => n + i.line_total + i.line_discount, 0) -
+                      detail.sale.total +
+                      detail.sale.round_off,
                     false,
                   ],
+                  [t('memo.roundOff'), detail.sale.round_off, false],
                   [t('term.total'), detail.sale.total, true],
                   [t('sales.returnedValue'), -returned, false],
                   [t('sales.netTotal'), returned > 0 ? detail.sale.total - returned : 0, true],
@@ -140,7 +145,10 @@ export function MemoPrint({ saleId, onDone }: { saleId: string; onDone: () => vo
                 ))}
               {data?.customer && data.customer.balance !== 0 && (
                 <>
+                  {/* Only right for a memo printed the day it was made: later the balance
+                      has moved on and "balance minus this due" means nothing. */}
                   {detail.sale.status === 'completed' &&
+                    dhakaDateOf(detail.sale.sold_at) === todayDhaka() &&
                     data.customer.balance - detail.sale.due !== 0 && (
                       <tr>
                         <td>{t('memo.previousDue')}</td>

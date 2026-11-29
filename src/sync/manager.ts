@@ -6,12 +6,12 @@ import type { AppInfo } from '@/app/appContext';
 import { countOutbox } from '@/db/repos/outboxRepo';
 import { repairInvoiceCounter } from '@/db/repos/salesRepo';
 import { getAllSettings, setSettings } from '@/db/repos/settingsRepo';
-import { addSyncLog, getSyncState } from '@/db/repos/syncRepo';
+import { addSyncLog, getSyncState, setSyncState } from '@/db/repos/syncRepo';
 import { toDhakaIso } from '@/domain/dates';
 import { type FirebaseConfig, parseFirebaseConfig } from './config';
 import { MAX_SKEW_MS, pull, push, QuotaReached, type SyncDeps } from './engine';
 import { FirebaseLink, SyncError, toSyncError } from './firebase';
-import { parseQuota, type Quota } from './quota';
+import { parseQuota, type Quota, quotaToState } from './quota';
 
 export type SyncStatus = 'off' | 'signedOut' | 'idle' | 'syncing' | 'offline' | 'quota' | 'error';
 
@@ -178,6 +178,9 @@ export class SyncManager {
       this.set({ status: 'idle', lastSyncAt: at });
     } catch (e) {
       if (e instanceof QuotaReached) {
+        // What was fetched before the limit is already stored: show it.
+        await repairInvoiceCounter(db, this.app.deviceCode);
+        this.onChanged();
         this.set({ status: 'quota', error: 'sync.error.quota' });
         await addSyncLog(db, 'error', 'quota');
       } else {
@@ -212,7 +215,34 @@ export class SyncManager {
   async signIn(email: string, password: string): Promise<void> {
     await this.link.signIn(email, password);
     await this.link.testConnection();
+    try {
+      await this.checkCloudIsOurs();
+    } catch (e) {
+      await this.link.signOut();
+      throw e;
+    }
     await this.refresh();
+  }
+
+  /**
+   * A computer that has never synced must not be switched on against a cloud that already
+   * holds another computer's records: both would be computer "A", invoice numbers would
+   * repeat and the two shops would be mixed. Such a computer has to use "Join an existing
+   * shop" instead.
+   */
+  private async checkCloudIsOurs(): Promise<void> {
+    const { db } = this.app.ctx;
+    const state = await getSyncState(db);
+    if (state.pull_cursor) return;
+    let foreign = false;
+    const read = await this.link.remote().pull(0, 50, async (docs) => {
+      foreign = docs.some((d) => d.dev !== this.app.ctx.deviceId);
+      return false;
+    });
+    const quota = parseQuota(state, Date.now());
+    quota.reads += Math.max(1, read);
+    await setSyncState(db, quotaToState(quota));
+    if (foreign) throw new SyncError('otherShop');
   }
 
   async signOut(): Promise<void> {

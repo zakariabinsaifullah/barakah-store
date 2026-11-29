@@ -27,7 +27,7 @@ import {
 } from '@/db/repos/mfsRepo';
 import { todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
-import { toPaisa } from '@/domain/money';
+import { formatTaka, paisaToInput, toPaisa } from '@/domain/money';
 import { normalisePhone } from '@/domain/phone';
 import { cn } from '@/lib/cn';
 import { CustomerPicker } from '../sales/CustomerPicker';
@@ -43,6 +43,9 @@ const TYPE_LOOK: Record<MfsCustomerType, [typeof Send, string]> = {
 };
 
 /** "নতুন লেনদেন": cash in, cash out or send money for a customer, built for the keyboard. */
+/** Paisa. An amount this large is asked about once more before it is saved (৳50,000). */
+const MFS_BIG_AMOUNT = 5_000_000;
+
 export function MfsTxnPage() {
   const { t } = useTranslation();
   const { ctx } = useApp();
@@ -72,13 +75,14 @@ export function MfsTxnPage() {
   const [type, setType] = useState<MfsCustomerType>(prefill?.type ?? 'cash_in');
   const [customer, setCustomer] = useState<CustomerListRow | null>(null);
   const [phone, setPhone] = useState(prefill?.phone ?? '');
-  const [amount, setAmount] = useState(prefill?.amount ? String(prefill.amount / 100) : '');
+  const [amount, setAmount] = useState(prefill?.amount ? paisaToInput(prefill.amount) : '');
   const [charge, setCharge] = useState('');
-  const [fee, setFee] = useState('');
+  const [fee, setFee] = useState(prefill?.fee ? paisaToInput(prefill.fee) : '');
   const [due, setDue] = useState('');
   const [trxId, setTrxId] = useState(prefill?.trxId ?? '');
   const [note, setNote] = useState('');
   const [confirmLow, setConfirmLow] = useState(false);
+  const [confirmSure, setConfirmSure] = useState(false);
   const [checking, setChecking] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
   const number = normalisePhone(phone);
@@ -102,8 +106,10 @@ export function MfsTxnPage() {
       ? ['cash_in', 'cash_out', 'send_money']
       : ['cash_in', 'cash_out'];
   const kind = types.includes(type) ? type : 'cash_in';
+  // Picking a customer fills the number only when none was typed: the money may be going to
+  // someone else's number (a relative's), and that must never be silently replaced.
   useEffect(() => {
-    if (customer?.phone) setPhone(customer.phone);
+    if (customer?.phone) setPhone((typed) => (typed.trim() ? typed : (customer.phone ?? typed)));
   }, [customer]);
 
   const money = (text: string) => (text.trim() ? toPaisa(text) : 0);
@@ -133,11 +139,20 @@ export function MfsTxnPage() {
     number && doneToday ? (kind === 'cash_out' ? doneToday.cashOut : doneToday.cashIn) : 0;
   const overLimit = limit > 0 && !bad && already + (a as number) > limit;
 
-  const submit = (allowLowWallet = false, checked = false) => {
+  // Two things worth one more look: a very large amount (a phone number typed into the amount
+  // box looks like this), and cash going out that the drawer does not have.
+  const bigAmount = !bad && (a as number) >= MFS_BIG_AMOUNT;
+  const drawerShort = !!effect && effect.cash < 0 && drawer + effect.cash < 0;
+
+  const submit = (allowLowWallet = false, checked = false, sure = false) => {
     if (!account || !canSave) return;
     // E-money is about to leave the wallet: look at the number once more first.
     if (sendsMoney && !checked) {
       setChecking(true);
+      return;
+    }
+    if ((bigAmount || drawerShort) && !sure) {
+      setConfirmSure(true);
       return;
     }
     if (lowWallet && !allowLowWallet) {
@@ -451,7 +466,25 @@ export function MfsTxnPage() {
         onOpenChange={setConfirmLow}
         title={t('mfs.lowWalletTitle')}
         description={t('mfs.lowWalletBody')}
-        onConfirm={() => submit(true, true)}
+        onConfirm={() => submit(true, true, true)}
+      />
+      <ConfirmDialog
+        open={confirmSure}
+        onOpenChange={setConfirmSure}
+        title={t('mfs.sureTitle')}
+        description={
+          <>
+            {bigAmount && (
+              <span className="block">
+                {t('mfs.bigAmount', { amount: formatTaka(a ?? 0, settings.digits) })}
+              </span>
+            )}
+            {drawerShort && <span className="block">{t('mfs.drawerShort')}</span>}
+          </>
+        }
+        confirmLabel={t('mfs.sureYes')}
+        cancelLabel={t('purchases.goBack')}
+        onConfirm={() => submit(false, true, true)}
       />
       {number && !bad && account && (
         <NumberCheckDialog

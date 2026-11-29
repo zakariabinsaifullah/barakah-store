@@ -2,13 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RepoCtx } from '@/db/repos/base';
 import { createCustomer, getCustomer } from '@/db/repos/customersRepo';
 import { ensureDevice } from '@/db/repos/deviceRepo';
-import {
-  getStatement,
-  listPromises,
-  markMissedPromises,
-  receivePayment,
-  setPromise,
-} from '@/db/repos/ledgerRepo';
+import { getStatement, listPromises, receivePayment, setPromise } from '@/db/repos/ledgerRepo';
 import { addOpeningStock, createProduct, getProduct, listBatches } from '@/db/repos/productsRepo';
 import {
   createSale,
@@ -256,6 +250,23 @@ describe('sales', () => {
     ).toHaveLength(12);
   });
 
+  it('voids only once when two voids overlap', async () => {
+    const a = await product('A', [['A1', '2027-06-30', 100]]);
+    const sold = await createSale(
+      ctx,
+      'A',
+      sale({ customerId, lines: [{ productId: a, qty: 10 }], paid: 500 }),
+      TODAY,
+    );
+    const both = await Promise.allSettled([
+      voidSale(ctx, sold.id, 'ভুল'),
+      voidSale(ctx, sold.id, 'ভুল'),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await stockOf(a)).toBe(100);
+    expect((await getCustomer(db, customerId))!.balance).toBe(0);
+  });
+
   it('numbers invoices in order and repairs a rewound counter', async () => {
     const p = await product('P', [['P1', '2027-06-30', 100]]);
     const one = () =>
@@ -390,8 +401,12 @@ describe('dues', () => {
       'cancelled',
       'pending',
     ]);
-    expect(await markMissedPromises(ctx, TODAY)).toBe(1);
-    expect(await markMissedPromises(ctx, TODAY)).toBe(0);
+    // A promise whose day has passed reads as missed, without anything being written.
+    const late = async (today?: string) =>
+      (await listPromises(db, customerId, today)).find((x) => x.promised_date === '2026-11-20')!
+        .status;
+    expect(await late(TODAY)).toBe('missed');
+    expect(await late()).toBe('pending');
 
     await setPromise(ctx, { customerId, date: '2026-12-05', amount: null });
     expect(await receivePayment(ctx, { customerId, amount: 30000, method: 'cash' }, TODAY)).toBe(0);

@@ -46,7 +46,10 @@ const KINDS: [kind: SmsKind, pattern: RegExp][] = [
   ['recharge', /recharge|top[\s-]*up|flexiload|easy\s*load|রিচার্জ/i],
 ];
 
-const MONEY = '(?:tk|bdt|৳)\\.?\\s*([\\d,]+(?:\\.\\d{1,2})?)';
+const MONEY = '(?:tk|bdt|৳|টাকা)\\.?\\s*([\\d,]+(?:\\.\\d{1,2})?)';
+// "fee" or "charge" as a word of its own: the "charge" inside "Recharge" is not a fee.
+const FEE = `(?:^|[^a-z])(?:fee|charge|ফি|চার্জ)\\s*[:\\-]?\\s*${MONEY}`;
+const BALANCE = `(?:balance|ব্যালেন্স)\\s*(?:is)?\\s*[:\\-]?\\s*${MONEY}`;
 
 function money(text: string, pattern: RegExp): number | null {
   const m = pattern.exec(text);
@@ -56,12 +59,10 @@ function money(text: string, pattern: RegExp): number | null {
 export function parseSms(sender: string, body: string): ParsedSms {
   const text = toEnglishDigits(body).replace(/\s+/g, ' ').trim();
   const both = `${sender} ${text}`;
-  const balance = money(text, new RegExp(`balance\\s*(?:is)?\\s*[:\\-]?\\s*${MONEY}`, 'i'));
-  const fee = money(text, new RegExp(`(?:fee|charge)\\s*[:\\-]?\\s*${MONEY}`, 'i'));
+  const balance = money(text, new RegExp(BALANCE, 'i'));
+  const fee = money(text, new RegExp(FEE, 'i'));
   // The transaction amount is the first amount that is not the fee or the balance.
-  const rest = text
-    .replace(new RegExp(`balance\\s*(?:is)?\\s*[:\\-]?\\s*${MONEY}`, 'gi'), ' ')
-    .replace(new RegExp(`(?:fee|charge)\\s*[:\\-]?\\s*${MONEY}`, 'gi'), ' ');
+  const rest = text.replace(new RegExp(BALANCE, 'gi'), ' ').replace(new RegExp(FEE, 'gi'), ' ');
   const phone = /(?:\+?88)?(01[3-9]\d{8})(?!\d)/.exec(text);
   const trx = /(?:trx\s*id|txn\s*id|trans(?:action)?\s*id)\s*[:-]?\s*([A-Z0-9]{6,})/i.exec(text);
   return {

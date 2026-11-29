@@ -18,6 +18,7 @@ import { useSettings } from '@/app/settingsContext';
 import { useSave } from '@/app/useSave';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormActions, FormDialog } from '@/components/ui/dialog';
@@ -35,7 +36,7 @@ import {
 } from '@/db/repos/cashRepo';
 import { addDays, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
-import { paisaToInput, toPaisa } from '@/domain/money';
+import { formatTaka, paisaToInput, toPaisa } from '@/domain/money';
 import { cn } from '@/lib/cn';
 import { DeleteDialog } from '@/components/DeleteDialog';
 
@@ -171,6 +172,7 @@ export function CashPage() {
   const [opening, setOpening] = useState(false);
   const [removing, setRemoving] = useState<CashEntryRow | null>(null);
   const [counted, setCounted] = useState('');
+  const [savingDiff, setSavingDiff] = useState(false);
 
   const { data: cash } = useQuery({
     queryKey: ['cash', day],
@@ -474,6 +476,13 @@ export function CashPage() {
               </>
             )}
           </div>
+          {/* Writing the difference into the book keeps a record of every shortage, and the
+              book then starts tomorrow from what is really in the drawer. */}
+          {isToday && difference !== null && difference !== 0 && (
+            <Button variant="outline" className="mt-3" onClick={() => setSavingDiff(true)}>
+              {t('cash.saveDifference')}
+            </Button>
+          )}
         </section>
       </div>
 
@@ -495,6 +504,26 @@ export function CashPage() {
         description={t('cash.removeBody', { name: removing?.category ?? '' })}
         onConfirm={() => {
           if (removing) void save(() => removeCashEntry(ctx, removing.id), 'common.deleted');
+        }}
+      />
+      <ConfirmDialog
+        open={savingDiff}
+        onOpenChange={setSavingDiff}
+        title={t('cash.saveDifference')}
+        description={t(
+          (difference ?? 0) > 0 ? 'cash.saveDifferenceOver' : 'cash.saveDifferenceShort',
+          { amount: formatTaka(Math.abs(difference ?? 0), settings.digits) },
+        )}
+        onConfirm={() => {
+          if (!difference) return;
+          void save(() =>
+            addCashEntry(ctx, {
+              type: difference > 0 ? 'income' : 'expense',
+              category: t(difference > 0 ? 'cash.overCategory' : 'cash.shortCategory'),
+              amount: Math.abs(difference),
+              note: t('cash.reconcile'),
+            }),
+          ).then((ok) => ok && setCounted(''));
         }}
       />
     </div>

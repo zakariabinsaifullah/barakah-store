@@ -5,11 +5,11 @@ import { adoptNewIdentity, ensureDevice, nextDeviceCode } from '@/db/repos/devic
 import { receivePayment } from '@/db/repos/ledgerRepo';
 import { countOutbox } from '@/db/repos/outboxRepo';
 import { addOpeningStock, createProduct, getProduct, updateProduct } from '@/db/repos/productsRepo';
-import { createSale, repairInvoiceCounter } from '@/db/repos/salesRepo';
+import { createSale, repairInvoiceCounter, voidSale } from '@/db/repos/salesRepo';
 import { getAllSettings, setSettings } from '@/db/repos/settingsRepo';
 import { getSyncState, setSyncState } from '@/db/repos/syncRepo';
 import { MAX_SKEW_MS, pull, push, QuotaReached, type SyncDeps } from '@/sync/engine';
-import { quotaDay, WRITE_LIMIT } from '@/sync/quota';
+import { quotaDay, READ_LIMIT, WRITE_LIMIT } from '@/sync/quota';
 import type { Remote } from '@/sync/remote';
 import { SYNCED_TABLES } from '@/sync/tables';
 import { FakeCloud } from '../helpers/fakeRemote';
@@ -349,6 +349,84 @@ async function productInput(d: Device, id: string) {
 }
 
 describe('sync guards', () => {
+  it('counts a sale voided on two computers while offline only once', async () => {
+    const cloud = new FakeCloud();
+    const clockA = { now: 1_800_000_000_000 };
+    const clockB = { now: 1_800_000_000_500 };
+    const a = await firstDevice(cloud, clockA);
+    const p = await stockedProduct(a);
+    const c = await createCustomer(a.ctx, customerInput);
+    const sold = await sell(a, p, 100, c, 2000); // ৳120, ৳20 paid, ৳100 due
+    await sync(a);
+    const b = await joinFresh(cloud, clockB);
+    await sync(b);
+
+    clockA.now += 60_000;
+    clockB.now += 90_000;
+    await voidSale(a.ctx, sold.id, 'ভুল');
+    await voidSale(b.ctx, sold.id, 'ভুল');
+    await sync(a);
+    await sync(b);
+    await sync(a);
+    for (const d of [a, b]) {
+      expect((await getProduct(d.db, p))!.stock_qty).toBe(1000);
+      expect((await getCustomer(d.db, c))!.balance).toBe(0);
+    }
+  });
+
+  it('sends again once a wrong clock is fixed, however many rows were held', async () => {
+    const cloud = new FakeCloud();
+    cloud.tellsTime = true;
+    const clock = { now: cloud.time + MAX_SKEW_MS * 3 }; // this PC is 15 minutes fast
+    const a = await firstDevice(cloud, clock);
+    for (let i = 0; i < 450; i += 1) await createCustomer(a.ctx, customerInput);
+    expect(await push(a.deps)).toMatchObject({ pushed: 0, held: 451 });
+
+    clock.now = cloud.time + 1000; // the owner fixed the clock
+    let sent = 0;
+    for (let i = 0; i < 3; i += 1) sent += (await push(a.deps)).pushed;
+    expect(sent).toBe(451);
+    expect(await countOutbox(a.db)).toBe(0);
+  });
+
+  it('carries on a big download where it stopped when the free reads run out', async () => {
+    const cloud = new FakeCloud();
+    const clock = { now: 1_800_000_000_000 };
+    const a = await firstDevice(cloud, clock);
+    for (let i = 0; i < 1200; i += 1) await createCustomer(a.ctx, customerInput);
+    for (let i = 0; i < 4; i += 1) {
+      await push(a.deps);
+      cloud.time += 10 * 60_000; // the uploads were minutes apart
+      clock.now += 10 * 60_000;
+    }
+
+    const db = createTestDb();
+    open.push(db);
+    const temp = await ensureDevice(
+      db,
+      'নতুন',
+      () => new Date(clock.now),
+      () => clock.now,
+    );
+    const deps = { db, clock: temp.ctx.clock, remote: cloud.remote(), now: () => clock.now };
+    await setSyncState(db, {
+      quota_day: quotaDay(clock.now),
+      quota_writes: '0',
+      quota_reads: String(READ_LIMIT - 500), // room for one page only
+    });
+    await expect(pull(deps)).rejects.toBeInstanceOf(QuotaReached);
+    const count = () =>
+      (db.raw.prepare('SELECT COUNT(*) AS n FROM customers').get() as { n: number }).n;
+    expect(count()).toBeGreaterThan(0);
+    expect(Number((await getSyncState(db)).pull_cursor)).toBeGreaterThan(0);
+
+    clock.now += 26 * 3_600_000; // the next quota day: only the rest is read
+    cloud.reads = 0;
+    await pull(deps);
+    expect(count()).toBe(1200);
+    expect(cloud.reads).toBeLessThan(1201);
+  });
+
   it('stops at the daily free limit and starts again the next day', async () => {
     const cloud = new FakeCloud();
     const clock = { now: 1_800_000_000_000 };

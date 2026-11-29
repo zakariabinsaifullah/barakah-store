@@ -7,10 +7,11 @@ import type { BatchStockRow, PaymentMethod, SaleItemRow, SaleRow } from '@/db/sc
 import { computeTotals, priceSplits, type PricedSplit } from '@/domain/cart';
 import { toDhakaIso, type Ymd } from '@/domain/dates';
 import { planLine } from '@/domain/fefo';
+import { derivedId } from '@/domain/ids';
 import { formatInvoiceNo } from '@/domain/invoiceNo';
 import { mulDiv } from '@/domain/money';
 import { likePattern } from '@/domain/search';
-import { type RepoCtx, SyncBatch } from './base';
+import { type RepoCtx, serial, SyncBatch } from './base';
 import { getCustomer } from './customersRepo';
 import { RepoError } from './errors';
 import { getProduct, listBatches } from './productsRepo';
@@ -49,14 +50,6 @@ export interface SaleResult {
   invoiceNo: string;
   total: number;
   due: number;
-}
-
-// One save at a time, so two sales can never read the same invoice counter.
-let queue: Promise<unknown> = Promise.resolve();
-function serial<T>(fn: () => Promise<T>): Promise<T> {
-  const run = queue.then(fn, fn);
-  queue = run.catch(() => undefined);
-  return run;
 }
 
 async function currentCounter(db: Db, deviceCode: string): Promise<number> {
@@ -109,6 +102,9 @@ async function createSaleNow(
   today: Ymd,
 ): Promise<SaleResult> {
   if (input.lines.length === 0) throw new RepoError('emptyCart');
+  // Money is whole paisa, always. A fraction here would be stored as a decimal number.
+  const money = [input.discount, input.paid, ...input.lines.map((l) => l.lineDiscount ?? 0)];
+  if (money.some((n) => !Number.isSafeInteger(n) || n < 0)) throw new RepoError('badAmount');
 
   // Everything is re-read and re-priced here: the screen is never trusted for stock or prices.
   const stock = new Map<string, BatchStockRow[]>();
@@ -207,6 +203,8 @@ async function createSaleNow(
     });
     if (input.promiseDate) {
       batch.insert('due_promises', {
+        // A fixed id, so voiding the sale can find and cancel its promise.
+        id: derivedId(saleId, 'promise'),
         customer_id: input.customerId,
         promised_date: input.promiseDate,
         amount: due,
@@ -237,19 +235,22 @@ const SALE_SQL = `
   FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
   WHERE s.deleted = 0`;
 
-export async function listSales(
+export interface SaleListOpts {
+  /** Dhaka calendar dates, inclusive. */
+  from?: Ymd;
+  to?: Ymd;
+  customerId?: string;
+  status?: 'completed' | 'void';
+  search?: string;
+  limit?: number;
+}
+
+/** The WHERE part shared by the list and its totals. */
+async function saleFilters(
   db: Db,
-  opts: {
-    /** Dhaka calendar dates, inclusive. */
-    from?: Ymd;
-    to?: Ymd;
-    customerId?: string;
-    status?: 'completed' | 'void';
-    search?: string;
-    limit?: number;
-  } = {},
-): Promise<SaleListRow[]> {
-  let sql = SALE_SQL;
+  opts: SaleListOpts,
+): Promise<{ sql: string; params: SqlValue[] }> {
+  let sql = '';
   const params: SqlValue[] = [];
   if (opts.from) {
     sql += ' AND s.sold_at >= ?';
@@ -274,9 +275,33 @@ export async function listSales(
       OR ${soundsLike('c.id')})`;
     params.push(like, like, soundLike(opts.search));
   }
-  sql += ' ORDER BY s.sold_at DESC, s.id DESC LIMIT ?';
-  params.push(opts.limit ?? 1000);
-  return db.query<SaleListRow>(sql, params);
+  return { sql, params };
+}
+
+/** The newest sales first, at most `limit` (1000) rows. Use `salesSummary` for the totals. */
+export async function listSales(db: Db, opts: SaleListOpts = {}): Promise<SaleListRow[]> {
+  const filter = await saleFilters(db, opts);
+  return db.query<SaleListRow>(
+    `${SALE_SQL}${filter.sql} ORDER BY s.sold_at DESC, s.id DESC LIMIT ?`,
+    [...filter.params, opts.limit ?? SALE_LIST_LIMIT],
+  );
+}
+
+export const SALE_LIST_LIMIT = 1000;
+
+/** Count, total and due of ALL matching completed sales, however many rows the list shows. */
+export async function salesSummary(
+  db: Db,
+  opts: SaleListOpts = {},
+): Promise<{ count: number; total: number; due: number }> {
+  const filter = await saleFilters(db, opts);
+  const rows = await db.query<{ count: number; total: number | null; due: number | null }>(
+    `SELECT COUNT(*) AS count, SUM(s.total) AS total, SUM(s.due) AS due
+     FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
+     WHERE s.deleted = 0 AND s.status = 'completed'${filter.sql}`,
+    filter.params,
+  );
+  return { count: rows[0]?.count ?? 0, total: rows[0]?.total ?? 0, due: rows[0]?.due ?? 0 };
 }
 
 export interface SaleItemDetail extends SaleItemRow {
@@ -318,7 +343,11 @@ export async function getSale(db: Db, id: string): Promise<SaleDetail | null> {
 // ───────── void and return ─────────
 
 /** Voids a sale: stock comes back and the due it created is cancelled. Nothing is deleted. */
-export async function voidSale(ctx: RepoCtx, saleId: string, reason: string): Promise<void> {
+export function voidSale(ctx: RepoCtx, saleId: string, reason: string): Promise<void> {
+  return serial(() => voidSaleNow(ctx, saleId, reason));
+}
+
+async function voidSaleNow(ctx: RepoCtx, saleId: string, reason: string): Promise<void> {
   const detail = await getSale(ctx.db, saleId);
   if (!detail) throw new RepoError('notFound');
   const { sale, items } = detail;
@@ -328,8 +357,11 @@ export async function voidSale(ctx: RepoCtx, saleId: string, reason: string): Pr
 
   const batch = new SyncBatch(ctx);
   batch.update('sales', sale.id, { status: 'void', void_reason: reason.trim() || null });
+  // Reversal rows get ids worked out from the original rows: if two computers void the same
+  // sale while offline, both write the same rows and the stock/due come back only once.
   for (const item of items) {
     batch.insert('stock_movements', {
+      id: derivedId(item.id, 'void'),
       batch_id: item.batch_id,
       product_id: item.product_id,
       qty: item.qty,
@@ -341,6 +373,7 @@ export async function voidSale(ctx: RepoCtx, saleId: string, reason: string): Pr
   }
   if (sale.due > 0 && sale.customer_id) {
     batch.insert('customer_ledger', {
+      id: derivedId(sale.id, 'void'),
       customer_id: sale.customer_id,
       entry_type: 'sale_void',
       amount: -sale.due,
@@ -349,8 +382,30 @@ export async function voidSale(ctx: RepoCtx, saleId: string, reason: string): Pr
       entry_at: at,
     });
   }
+  if (sale.paid > 0 && sale.payment_method === 'cash') {
+    // The money goes back out of the drawer NOW. The sale stays in the cash book on the day it
+    // was sold (see cashFlow), so a day that was already counted never changes afterwards.
+    batch.insert('cash_entries', {
+      id: derivedId(sale.id, 'void-cash'),
+      entry_type: 'sale_refund',
+      category: SALE_VOID_CATEGORY,
+      amount: sale.paid,
+      entry_at: at,
+      note: sale.invoice_no,
+    });
+  }
+  // The "will pay on" promise made with this sale has nothing left to promise.
+  const promiseId = derivedId(sale.id, 'promise');
+  const promise = await ctx.db.query<{ id: string }>(
+    "SELECT id FROM due_promises WHERE id = ? AND deleted = 0 AND status IN ('pending', 'missed')",
+    [promiseId],
+  );
+  if (promise[0]) batch.update('due_promises', promiseId, { status: 'cancelled' });
   await batch.commit();
 }
+
+/** Category of the cash-book row written when a cash sale is voided. */
+export const SALE_VOID_CATEGORY = 'sale_void';
 
 /** Money value of returning `qty` units of one sale item (its share of discount and rounding). */
 export function returnValue(
@@ -385,7 +440,16 @@ export function splitRefund(
  * Customer returns some items. Stock goes back to the same batch; the money is either
  * refunded in cash or credited against the customer's due. Returns the refunded value.
  */
-export async function returnSaleItems(
+export function returnSaleItems(
+  ctx: RepoCtx,
+  saleId: string,
+  lines: { saleItemId: string; qty: number }[],
+  refund: RefundMode,
+): Promise<number> {
+  return serial(() => returnSaleItemsNow(ctx, saleId, lines, refund));
+}
+
+async function returnSaleItemsNow(
   ctx: RepoCtx,
   saleId: string,
   lines: { saleItemId: string; qty: number }[],
@@ -408,7 +472,11 @@ export async function returnSaleItems(
     if (!Number.isInteger(line.qty) || line.qty < 0 || line.qty > item.qty - item.returned_qty) {
       throw new RepoError('returnTooMuch');
     }
-    value += returnValue(sale, item, line.qty);
+    // Valued as "everything returned so far" minus "what was returned before", so several
+    // small returns can never add up to more than the line was sold for.
+    value +=
+      returnValue(sale, item, item.returned_qty + line.qty) -
+      returnValue(sale, item, item.returned_qty);
     batch.insert('stock_movements', {
       batch_id: item.batch_id,
       product_id: item.product_id,

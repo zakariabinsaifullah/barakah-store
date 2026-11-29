@@ -5,10 +5,11 @@
 import type { Db, SqlValue } from '@/db/client';
 import type { PaymentMethod, PurchaseItemRow, PurchaseRow, SupplierLedgerRow } from '@/db/schema';
 import { isValidYmd, toDhakaIso, type Ymd } from '@/domain/dates';
+import { derivedId } from '@/domain/ids';
 import { mulDiv } from '@/domain/money';
 import { suggestOrderQty } from '@/domain/order';
 import { likePattern } from '@/domain/search';
-import { type RepoCtx, SyncBatch } from './base';
+import { type RepoCtx, serial, SyncBatch } from './base';
 import { type CompanyGroup, getCompany } from './companiesRepo';
 import { RepoError } from './errors';
 import { getProduct } from './productsRepo';
@@ -42,6 +43,10 @@ export interface PurchaseInput {
 
 export async function createPurchase(ctx: RepoCtx, input: PurchaseInput): Promise<string> {
   if (input.lines.length === 0) throw new RepoError('emptyCart');
+  // Money is whole paisa, always.
+  if ([input.discount, input.paid].some((n) => !Number.isSafeInteger(n) || n < 0)) {
+    throw new RepoError('badAmount');
+  }
   if (!(await getCompany(ctx.db, input.companyId))) throw new RepoError('notFound');
   const at = toDhakaIso(ctx.now());
   const batch = new SyncBatch(ctx);
@@ -73,14 +78,24 @@ export async function createPurchase(ctx: RepoCtx, input: PurchaseInput): Promis
     const batchNo = line.batchNo?.trim() || null;
     const expiry = line.expiryDate ?? null;
 
-    // Same batch number and expiry = the same physical batch: stock is added to it.
-    const key = `${product.id}|${batchNo ?? ''}|${expiry ?? ''}`;
+    // Same batch number, expiry AND prices = the same physical batch: stock is added to it.
+    // A different MRP or cost gets its own batch, so new stock never sells at an old price.
+    const key = `${product.id}|${batchNo ?? ''}|${expiry ?? ''}|${line.mrpPerPack}|${line.costPerPack}`;
     let batchId = newBatches.get(key);
     if (!batchId) {
       const existing = await ctx.db.query<{ id: string }>(
         `SELECT id FROM batches WHERE deleted = 0 AND product_id = ?
-           AND COALESCE(batch_no, '') = ? AND COALESCE(expiry_date, '') = ? LIMIT 1`,
-        [product.id, batchNo ?? '', expiry ?? ''],
+           AND COALESCE(batch_no, '') = ? AND COALESCE(expiry_date, '') = ?
+           AND mrp_per_pack = ? AND purchase_price_per_pack = ? AND units_per_pack = ?
+         ORDER BY id LIMIT 1`,
+        [
+          product.id,
+          batchNo ?? '',
+          expiry ?? '',
+          line.mrpPerPack,
+          line.costPerPack,
+          product.units_per_pack,
+        ],
       );
       batchId =
         existing[0]?.id ??
@@ -248,7 +263,11 @@ export async function getPurchase(
  * Voids a purchase: the goods leave stock and the due is cancelled.
  * Not allowed once any of these goods has been sold — then use "return to company".
  */
-export async function voidPurchase(ctx: RepoCtx, purchaseId: string): Promise<void> {
+export function voidPurchase(ctx: RepoCtx, purchaseId: string): Promise<void> {
+  return serial(() => voidPurchaseNow(ctx, purchaseId));
+}
+
+async function voidPurchaseNow(ctx: RepoCtx, purchaseId: string): Promise<void> {
   const detail = await getPurchase(ctx.db, purchaseId);
   if (!detail) throw new RepoError('notFound');
   const { purchase, items } = detail;
@@ -268,6 +287,8 @@ export async function voidPurchase(ctx: RepoCtx, purchaseId: string): Promise<vo
   batch.update('purchases', purchase.id, { status: 'void' });
   for (const item of items) {
     batch.insert('stock_movements', {
+      // Fixed ids: the same void done on two computers counts once after sync.
+      id: derivedId(item.id, 'void'),
       batch_id: item.batch_id,
       product_id: item.product_id,
       qty: -(item.qty + item.free_qty),
@@ -279,12 +300,37 @@ export async function voidPurchase(ctx: RepoCtx, purchaseId: string): Promise<vo
   }
   if (purchase.due > 0) {
     batch.insert('supplier_ledger', {
+      id: derivedId(purchase.id, 'void'),
       company_id: purchase.company_id,
       entry_type: 'purchase_void',
       amount: -purchase.due,
       ref_type: 'purchase',
       ref_id: purchase.id,
       entry_at: at,
+    });
+  }
+  if (purchase.paid > 0) {
+    // The company hands back what was paid. Two rows that cancel out in the payable, so only
+    // the cash book moves: the money comes back today and the purchase stays on its own day.
+    batch.insert('supplier_ledger', {
+      id: derivedId(purchase.id, 'void-credit'),
+      company_id: purchase.company_id,
+      entry_type: 'return_credit',
+      amount: -purchase.paid,
+      ref_type: 'purchase',
+      ref_id: purchase.id,
+      entry_at: at,
+    });
+    batch.insert('supplier_ledger', {
+      id: derivedId(purchase.id, 'void-cash'),
+      company_id: purchase.company_id,
+      entry_type: 'payment',
+      amount: purchase.paid,
+      method: 'cash',
+      ref_type: 'purchase',
+      ref_id: purchase.id,
+      entry_at: at,
+      note: 'refund',
     });
   }
   await batch.commit();
@@ -344,7 +390,17 @@ export function splitPurchaseRefund(
  * cash to keep everything). Stock goes down and the invoice is adjusted: the value comes off
  * the payable, or comes back as cash. Returns the value sent back.
  */
-export async function returnPurchaseItems(
+export function returnPurchaseItems(
+  ctx: RepoCtx,
+  purchaseId: string,
+  lines: { purchaseItemId: string; qty: number }[],
+  refund: PurchaseRefundMode,
+  reason?: ReturnReason,
+): Promise<number> {
+  return serial(() => returnPurchaseItemsNow(ctx, purchaseId, lines, refund, reason));
+}
+
+async function returnPurchaseItemsNow(
   ctx: RepoCtx,
   purchaseId: string,
   lines: { purchaseItemId: string; qty: number }[],

@@ -12,6 +12,8 @@ export class FakeCloud {
   online = true;
   reads = 0;
   writes = 0;
+  /** Set to let devices ask the server for the time. */
+  tellsTime = false;
 
   remote(): Remote {
     return {
@@ -33,10 +35,23 @@ export class FakeCloud {
         const all = [...this.docs.values()]
           .filter((d) => d.sts > afterMs)
           .sort((a, b) => a.sts - b.sts);
-        for (let i = 0; i < all.length; i += pageSize) await onPage(all.slice(i, i + pageSize));
-        this.reads += Math.max(1, all.length);
-        return all.length;
+        let read = 0;
+        for (let i = 0; i < all.length; i += pageSize) {
+          const page = all.slice(i, i + pageSize);
+          read += page.length;
+          if ((await onPage(page)) === false) break;
+        }
+        this.reads += Math.max(1, read);
+        return read;
       },
+      ...(this.tellsTime
+        ? {
+            serverTime: async () => {
+              if (!this.online) throw new Error('offline');
+              return this.time;
+            },
+          }
+        : {}),
     };
   }
 }

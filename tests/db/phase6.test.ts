@@ -117,7 +117,7 @@ describe('cash book', () => {
     await sell(p, 50, 6000, null, 'bkash'); // bKash: not in the drawer
     await sell(p, 100, 2000, c); // ৳20 cash, ৳100 due
     const voided = await sell(p, 10, 1200);
-    await voidSale(ctx, voided.id, 'ভুল'); // does not count
+    await voidSale(ctx, voided.id, 'ভুল'); // ৳12 in, ৳12 handed back
     await receivePayment(ctx, { customerId: c, amount: 5000, method: 'cash' }, TODAY);
     await receivePayment(ctx, { customerId: c, amount: 1000, method: 'bkash' }, TODAY);
     await addCashEntry(ctx, { type: 'income', category: 'অন্যান্য', amount: 3000 });
@@ -149,14 +149,14 @@ describe('cash book', () => {
 
     const day = await getDayCash(db, TODAY);
     expect(day.flow).toEqual({
-      cashSales: 14000,
+      cashSales: 15200,
       dueCollected: 5000,
       income: 3000,
       ownerDeposit: 4000,
       paidToCompanies: 8000,
       expenses: 8000,
       ownerWithdraw: 10000,
-      refunds: 0,
+      refunds: 1200,
       fromMfs: 0,
       toMfs: 0,
       rechargeIn: 0,

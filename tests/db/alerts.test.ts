@@ -86,6 +86,7 @@ describe("today's alerts", () => {
     await product('Fine', 0, [['2028-01-31', 500]]);
     await product('Low', 50, [['2028-01-31', 30]]);
     await product('Out', 50, []);
+    await product('Stale', 10, [['2026-10-31', 20]]); // only expired stock: nothing to sell
     await product('NoLevel', 0, []); // no reorder level → never a stock alert
 
     const today = await customer('আজ দিবে', null, 50000);
@@ -124,10 +125,10 @@ describe("today's alerts", () => {
       groupAlerts(alerts).map((g) => [g.kind, g.items.map((a) => a.name)]),
     );
     expect(byKind).toEqual({
-      expired: ['Expired'],
+      expired: ['Expired', 'Stale'],
       expiry7: ['Week'],
       expiry30: ['Month'],
-      stockOut: ['Out'],
+      stockOut: ['Out', 'Stale'],
       stockLow: ['Low'],
       promiseToday: ['আজ দিবে'],
       promiseMissed: ['দেয়নি'],

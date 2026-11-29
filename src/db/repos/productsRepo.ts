@@ -151,8 +151,26 @@ export async function searchProducts(
   );
 }
 
+/** Stock of one batch, added up from its movements (the same sum as v_batch_stock). */
+const BATCH_QTY = `COALESCE((SELECT SUM(m.qty) FROM stock_movements m
+  WHERE m.batch_id = b.id AND m.deleted = 0), 0)`;
+
+/**
+ * One product with its stock. Computed exactly like the stock views, but for this product
+ * only: asking the view for one product makes SQLite add up every movement in the shop, which
+ * made each sale and purchase slower as the history grew.
+ */
 export async function getProduct(db: Db, id: string): Promise<ProductListRow | null> {
-  const rows = await db.query<ProductListRow>(`${SELECT_SQL} AND p.id = ?`, [id]);
+  const rows = await db.query<ProductListRow>(
+    `SELECT p.*, c.name AS company_name,
+            COALESCE((SELECT SUM(${BATCH_QTY}) FROM batches b
+               WHERE b.product_id = p.id AND b.deleted = 0), 0) AS stock_qty,
+            (SELECT MIN(b.expiry_date) FROM batches b
+               WHERE b.product_id = p.id AND b.deleted = 0 AND ${BATCH_QTY} > 0) AS nearest_expiry
+     FROM products p LEFT JOIN companies c ON c.id = p.company_id
+     WHERE p.deleted = 0 AND p.id = ?`,
+    [id],
+  );
   return rows[0] ?? null;
 }
 
@@ -278,21 +296,23 @@ export async function listAlternatives(db: Db, product: ProductRow): Promise<Pro
 
 // ───────── batches and stock ─────────
 
+// The columns of v_batch_stock, computed for the batches asked for only (see getProduct).
 const BATCH_SQL = `
-  SELECT s.*, b.received_at
-  FROM v_batch_stock s JOIN batches b ON b.id = s.batch_id`;
+  SELECT b.id AS batch_id, b.product_id, b.batch_no, b.expiry_date, b.units_per_pack,
+         b.mrp_per_pack, b.purchase_price_per_pack, ${BATCH_QTY} AS qty, b.received_at
+  FROM batches b WHERE b.deleted = 0`;
 
 /** Batches of a product, earliest expiry first (FEFO order). */
 export async function listBatches(db: Db, productId: string): Promise<BatchStockRow[]> {
   return db.query<BatchStockRow>(
-    `${BATCH_SQL} WHERE s.product_id = ?
-     ORDER BY s.expiry_date IS NULL, s.expiry_date, b.received_at`,
+    `${BATCH_SQL} AND b.product_id = ?
+     ORDER BY b.expiry_date IS NULL, b.expiry_date, b.received_at`,
     [productId],
   );
 }
 
 async function getBatch(db: Db, batchId: string): Promise<BatchStockRow> {
-  const rows = await db.query<BatchStockRow>(`${BATCH_SQL} WHERE s.batch_id = ?`, [batchId]);
+  const rows = await db.query<BatchStockRow>(`${BATCH_SQL} AND b.id = ?`, [batchId]);
   if (!rows[0]) throw new RepoError('notFound');
   return rows[0];
 }
@@ -347,13 +367,22 @@ export async function openingStockInto(
   const expiry = p.track_expiry ? input.expiryDate : (input.expiryDate ?? null);
   const at = toDhakaIso(ctx.now());
 
-  // The same batch number and expiry means the same physical batch: add to it.
+  // The same batch number, expiry and prices mean the same physical batch: add to it.
   const existing = product
     ? []
     : await ctx.db.query<{ id: string }>(
         `SELECT id FROM batches WHERE deleted = 0 AND product_id = ?
-           AND COALESCE(batch_no, '') = ? AND COALESCE(expiry_date, '') = ? LIMIT 1`,
-        [p.id, batchNo ?? '', expiry ?? ''],
+           AND COALESCE(batch_no, '') = ? AND COALESCE(expiry_date, '') = ?
+           AND mrp_per_pack = ? AND purchase_price_per_pack = ? AND units_per_pack = ?
+         ORDER BY id LIMIT 1`,
+        [
+          p.id,
+          batchNo ?? '',
+          expiry ?? '',
+          input.mrpPerPack,
+          input.purchasePricePerPack,
+          p.units_per_pack,
+        ],
       );
   const batchId =
     existing[0]?.id ??

@@ -5,6 +5,7 @@ export type AlertKind =
   | 'expired'
   | 'expiry7'
   | 'expiry30'
+  | 'stockNegative'
   | 'stockOut'
   | 'stockLow'
   | 'promiseToday'
@@ -45,6 +46,7 @@ export interface Alert {
 export const ALERT_ORDER: AlertKind[] = [
   'clock',
   'expired',
+  'stockNegative',
   'expiry7',
   'stockOut',
   'promiseToday',
@@ -64,6 +66,7 @@ export const ALERT_SEVERITY: Record<AlertKind, Severity> = {
   expired: 'danger',
   expiry7: 'warning',
   expiry30: 'info',
+  stockNegative: 'danger',
   stockOut: 'danger',
   stockLow: 'warning',
   promiseToday: 'warning',
@@ -83,6 +86,7 @@ export const ALERT_LIST_ROUTE: Record<AlertKind, string> = {
   expired: '/medicine?filter=expired',
   expiry7: '/medicine?filter=expiring',
   expiry30: '/medicine?filter=expiring',
+  stockNegative: '/medicine?filter=out',
   stockOut: '/medicine?filter=out',
   stockLow: '/medicine?filter=low',
   promiseToday: '/customers/dues',
@@ -115,8 +119,14 @@ export interface ExpiringBatch extends ProductUnits {
 }
 
 export interface StockLevel extends ProductUnits {
+  /** Stock that can still be sold: batches whose expiry has passed are left out. */
   qty: number;
   reorder_level: number;
+  /**
+   * Sum of the batches that are below zero (0 or less). Stock goes below zero when more was
+   * sold than the app knew about, for example two computers selling the last strip offline.
+   */
+  negative_qty?: number;
 }
 
 export interface PromiseFact {
@@ -260,6 +270,16 @@ export function buildAlerts(
   }
 
   for (const s of facts.stock) {
+    if ((s.negative_qty ?? 0) < 0) {
+      // The shelf and the book disagree: this needs a recount, not just a re-order.
+      add('stockNegative', {
+        key: `stockNegative:${s.product_id}`,
+        name: s.name,
+        sub: s.strength,
+        qty: s.negative_qty,
+        ...units(s),
+      });
+    }
     if (s.reorder_level <= 0 || s.qty > s.reorder_level) continue;
     const kind = s.qty <= 0 ? 'stockOut' : 'stockLow';
     add(kind, {

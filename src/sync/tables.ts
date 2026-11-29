@@ -21,6 +21,7 @@ export const SYNCED_TABLES = [
   'mfs_transactions',
   'recharge_accounts',
   'recharge_transactions',
+  'shop_costs',
 ] as const;
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number];

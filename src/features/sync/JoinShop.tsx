@@ -9,13 +9,17 @@ import { FormActions, FormDialog } from '@/components/ui/dialog';
 import { TextField } from '@/components/ui/field';
 import { tauriDb } from '@/db/client';
 import { adoptNewIdentity } from '@/db/repos/deviceRepo';
-import { setSettings } from '@/db/repos/settingsRepo';
+import { countSales } from '@/db/repos/salesRepo';
+import { getAllSettings, setSettings } from '@/db/repos/settingsRepo';
 import { getSyncState } from '@/db/repos/syncRepo';
 import { withDigits } from '@/domain/digits';
 import { Hlc } from '@/domain/hlc';
 import { parseFirebaseConfig } from '@/sync/config';
-import { pull, QuotaReached } from '@/sync/engine';
+import { pull, push, QuotaReached } from '@/sync/engine';
 import { FirebaseLink, toSyncError } from '@/sync/firebase';
+
+/** "Download everything" was chosen on a computer that already has sales of its own. */
+class NotEmpty extends Error {}
 
 interface Props {
   open: boolean;
@@ -39,9 +43,11 @@ function Body({ deviceName, onClose }: { deviceName: string; onClose: () => void
     const key =
       e instanceof BackupError
         ? `backup.error.${e.code}`
-        : e instanceof QuotaReached
-          ? 'sync.error.quota'
-          : `sync.error.${toSyncError(e).code}`;
+        : e instanceof NotEmpty
+          ? 'join.notEmpty'
+          : e instanceof QuotaReached
+            ? 'sync.error.quota'
+            : `sync.error.${toSyncError(e).code}`;
     toast.error(t(key));
     setBusy(false);
     setProgress(null);
@@ -63,8 +69,14 @@ function Body({ deviceName, onClose }: { deviceName: string; onClose: () => void
   };
 
   /** Downloads what is missing, gives this computer its own identity, and restarts the app. */
-  const finish = async (mode: 'restored' | 'fresh') => {
+  const finish = async (wanted: 'restored' | 'fresh') => {
     const db = tauriDb;
+    // A backup restored by an earlier try that did not finish is still in the database:
+    // it must be treated as restored, whichever button was pressed this time.
+    const restoredEarlier = !!(await getAllSettings(db)).join_pending;
+    const mode = restoredEarlier ? 'restored' : wanted;
+    // "Download everything" is only for an empty computer: it drops this computer's own row.
+    if (mode === 'fresh' && (await countSales(db)) > 0) throw new NotEmpty();
     const state = await getSyncState(db);
     // A throw-away clock: the real one is created with the new identity on restart.
     const clock = new Hlc('join', null);
@@ -72,12 +84,20 @@ function Body({ deviceName, onClose }: { deviceName: string; onClose: () => void
     setProgress(t('join.downloading'));
     const got = await pull({ db, clock, remote: link.remote(), now: Date.now });
     setProgress(t('join.downloaded', { count: withDigits(String(got.fetched), settings.digits) }));
-    await adoptNewIdentity(db, deviceName.trim() || t('app.defaultDeviceName'), mode);
+    const me = await adoptNewIdentity(db, deviceName.trim() || t('app.defaultDeviceName'), mode);
     await setSettings(db, {
       firebase_config: JSON.stringify(parseFirebaseConfig(config)),
       sync_enabled: '1',
       onboarding_done: '1',
+      join_pending: '',
     });
+    try {
+      // Tell the cloud about this computer's letter straight away, so the next computer that
+      // joins cannot pick the same one. If it fails, the normal sync sends it a minute later.
+      await push({ db, clock: me.ctx.clock, remote: link.remote(), now: Date.now });
+    } catch (e) {
+      console.error(e);
+    }
     window.location.reload();
   };
 
@@ -93,6 +113,10 @@ function Body({ deviceName, onClose }: { deviceName: string; onClose: () => void
       if (!info.ok) throw new BackupError('damaged');
       setProgress(t('join.restoring'));
       await restoreBackup(file);
+      // From here on the database is a copy of the first computer. Until the join is finished
+      // the app must not start as that computer: the next start shows the setup again and
+      // gives this computer its own identity first (see bootstrap).
+      await setSettings(tauriDb, { onboarding_done: '0', join_pending: 'restored' });
       await finish('restored');
     } catch (e) {
       fail(e);

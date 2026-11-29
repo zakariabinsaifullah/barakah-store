@@ -12,6 +12,7 @@ import {
   type StockLevel,
 } from '@/domain/alerts';
 import { addDays, type Ymd } from '@/domain/dates';
+import { returnsInRange } from './reportsRepo';
 import { parseVisitDays } from './companiesRepo';
 import { getAllSettings } from './settingsRepo';
 import { getSyncState } from './syncRepo';
@@ -33,22 +34,36 @@ export async function loadAlertFacts(
     [addDays(today, EXPIRY_SOON_DAYS)],
   );
   const stock = await db.query<StockLevel>(
-    `SELECT ${PRODUCT_COLS}, p.reorder_level, COALESCE(s.qty, 0) AS qty
-     FROM products p LEFT JOIN v_product_stock s ON s.product_id = p.id
-     WHERE p.deleted = 0 AND p.is_active = 1 AND p.reorder_level > 0
-       AND COALESCE(s.qty, 0) <= p.reorder_level
-     ORDER BY COALESCE(s.qty, 0), p.name COLLATE NOCASE`,
+    // "qty" is what can still be sold: stock whose expiry has passed is not counted, so a
+    // product with only expired stock shows as out. Batches below zero are reported too.
+    `SELECT * FROM (
+       SELECT ${PRODUCT_COLS}, p.reorder_level,
+              COALESCE(SUM(CASE WHEN s.qty > 0 AND s.expiry_date IS NOT NULL AND s.expiry_date < ?
+                THEN 0 ELSE s.qty END), 0) AS qty,
+              COALESCE(SUM(CASE WHEN s.qty < 0 THEN s.qty END), 0) AS negative_qty
+       FROM products p LEFT JOIN v_batch_stock s ON s.product_id = p.id
+       WHERE p.deleted = 0 AND p.is_active = 1
+       GROUP BY p.id
+     ) x
+     WHERE (x.reorder_level > 0 AND x.qty <= x.reorder_level) OR x.negative_qty < 0
+     ORDER BY x.qty, x.name COLLATE NOCASE`,
+    [today],
   );
   const promises = await db.query<PromiseFact>(
     `SELECT d.id AS promise_id, d.customer_id, c.name, c.phone, c.village,
-            d.promised_date, d.status, d.amount, COALESCE(b.balance, 0) AS balance
+            d.promised_date, d.amount, COALESCE(b.balance, 0) AS balance,
+            CASE WHEN d.status = 'pending' AND d.promised_date < ? THEN 'missed'
+                 ELSE d.status END AS status
      FROM due_promises d
      JOIN customers c ON c.id = d.customer_id AND c.deleted = 0 AND c.is_active = 1
      LEFT JOIN v_customer_balance b ON b.customer_id = c.id
      WHERE d.deleted = 0 AND COALESCE(b.balance, 0) > 0
-       AND ((d.status = 'pending' AND d.promised_date <= ?)
-         OR (d.status = 'missed' AND d.promised_date >= ?))`,
-    [today, addDays(today, -60)],
+       AND d.status IN ('pending', 'missed') AND d.promised_date BETWEEN ? AND ?
+       -- An old missed promise is not news once the customer has made a newer one.
+       AND NOT EXISTS (
+         SELECT 1 FROM due_promises x WHERE x.customer_id = d.customer_id AND x.deleted = 0
+           AND x.status = 'pending' AND x.promised_date >= ? AND x.created_at > d.created_at)`,
+    [today, addDays(today, -60), today, today],
   );
   const overLimit = await db.query<LimitFact>(
     `SELECT c.id AS customer_id, c.name, c.phone, b.balance, c.credit_limit
@@ -152,10 +167,21 @@ export async function getTodayNumbers(db: Db, today: Ymd): Promise<TodayNumbers>
     (await db.query<Record<string, number | null>>(sql, [from, to]))[0] ?? {};
 
   const sales = await one(
-    `SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS n, COALESCE(SUM(due), 0) AS due,
-            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN paid END), 0) AS cash
+    `SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS n, COALESCE(SUM(due), 0) AS due
      FROM sales WHERE deleted = 0 AND status = 'completed' AND sold_at BETWEEN ? AND ?`,
   );
+  // Counted the same way as the cash book: a voided cash sale stays in, and the money handed
+  // back is in the refunds below.
+  const cashSales = await one(
+    `SELECT COALESCE(SUM(s.paid), 0) AS cash FROM sales s
+     WHERE s.deleted = 0 AND s.payment_method = 'cash'
+       AND (s.status = 'completed' OR EXISTS (
+         SELECT 1 FROM cash_entries e WHERE e.deleted = 0 AND e.entry_type = 'sale_refund'
+           AND e.category = 'sale_void' AND e.note = s.invoice_no))
+       AND s.sold_at BETWEEN ? AND ?`,
+  );
+  // Goods brought back today come off today's sales and profit, as in the profit report.
+  const returns = await returnsInRange(db, { from: today, to: today });
   const cost = await one(
     `SELECT COALESCE(SUM(i.cost_total), 0) AS cost
      FROM sale_items i JOIN sales s ON s.id = i.sale_id
@@ -177,10 +203,10 @@ export async function getTodayNumbers(db: Db, today: Ymd): Promise<TodayNumbers>
   );
   const n = (v: number | null | undefined) => v ?? 0;
   return {
-    sales: n(sales.total),
+    sales: n(sales.total) - returns.value,
     saleCount: n(sales.n),
-    profit: n(sales.total) - n(cost.cost),
-    cashIn: n(sales.cash) + n(paid.cash) - n(refunds.total),
+    profit: n(sales.total) - returns.value - (n(cost.cost) - returns.cost),
+    cashIn: n(cashSales.cash) + n(paid.cash) - n(refunds.total),
     dueGiven: n(sales.due),
     dueCollected: n(paid.total),
     expenses: n(expenses.total),

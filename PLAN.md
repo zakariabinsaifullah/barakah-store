@@ -1022,6 +1022,13 @@ A phone on the shop's own Wi-Fi can help with Flexiload and mobile banking. It i
 | useFor | কী কাজে লাগে | Used for |
 | vip | ভিআইপি | VIP |
 | theme / themeLight / themeDark | থিম / লাইট (সাদা) / ডার্ক (কালো) | Theme / Light / Dark |
+| roundOff | খুচরা সমন্বয় | Rounding |
+| stockNegative | স্টক শূন্যের নিচে (গুনে মিলান) | Stock below zero (count it again) |
+| cashShort / cashOver | ক্যাশ কম / ক্যাশ বেশি | Cash short / Cash over |
+| shopCosts | দোকানের খরচ | Shop costs |
+| monthlyCosts | মাসিক খরচ | Monthly costs |
+| fixedCosts | স্থায়ী খরচ | Fixed costs |
+| deposit | জামানত | Security deposit |
 
 Rule of thumb: if a rural shopkeeper would say the English word (মেডিসিন, স্টক, রিপোর্ট, মেমো, ব্যাকআপ), write it in Bangla script; if a natural everyday Bangla word exists (বাকি, মেয়াদ, লাভ, খরচ, ছাড়, তাক), use it.
 

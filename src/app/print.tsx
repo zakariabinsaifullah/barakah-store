@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { MemoSize } from '@/config/settings';
 
 export type PaperSize = MemoSize | 'a4';
 
 const PAGE: Record<PaperSize, string> = {
-  '80mm': '@page { size: 80mm auto; margin: 3mm; }',
+  // The paper width comes from the printer driver's roll setting; only the margin is set here.
+  '80mm': '@page { margin: 3mm; }',
   a5: '@page { size: A5; margin: 10mm; }',
   a4: '@page { size: A4; margin: 12mm; }',
 };
@@ -27,16 +28,22 @@ export function PrintJob({
   onDone: () => void;
   children: ReactNode;
 }) {
+  // Callers pass a new function on every render; keeping it in a ref means a re-render of the
+  // page cannot restart the timer and open the print dialog a second time.
+  const done = useRef(onDone);
+  done.current = onDone;
+  const started = useRef(false);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || started.current) return;
     // Give the browser a moment to lay out the print area before the dialog opens.
     const timer = window.setTimeout(() => {
+      started.current = true;
       invoke('print_page')
         .catch((e: unknown) => console.error(e))
-        .finally(onDone);
+        .finally(() => done.current());
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [ready, onDone]);
+  }, [ready]);
 
   const root = document.getElementById('print-root');
   if (!root) return null;

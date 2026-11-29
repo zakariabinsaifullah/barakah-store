@@ -133,6 +133,12 @@ export const REPORTS: ReportDef[] = [
         total: sum((r) => r.rocket),
       },
       {
+        header: 'payMethod.other',
+        align: 'right',
+        cell: (r, f) => f.money(r.other),
+        total: sum((r) => r.other),
+      },
+      {
         header: 'term.due',
         align: 'right',
         cell: (r, f) => f.money(r.due),
@@ -588,6 +594,13 @@ export const REPORTS: ReportDef[] = [
         align: 'right',
         cell: (r, f) => f.money(r.ownerWithdraw),
         total: sum((r) => r.ownerWithdraw),
+      },
+      {
+        // Part of the net: money moved to or from the mobile-banking drawer, and recharge cash.
+        header: 'reports.cashOther',
+        align: 'right',
+        cell: (r, f) => f.money(r.fromMfs - r.toMfs + r.rechargeIn - r.rechargeOut),
+        total: sum((r) => r.fromMfs - r.toMfs + r.rechargeIn - r.rechargeOut),
       },
       {
         header: 'reports.net',

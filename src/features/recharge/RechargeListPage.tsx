@@ -28,6 +28,7 @@ import {
 } from '@/db/repos/rechargeRepo';
 import { addDays, dhakaDateOf, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
+import { formatTaka } from '@/domain/money';
 import { cn } from '@/lib/cn';
 import { card, chip, OperatorDot, type Period, PERIODS } from './shared';
 
@@ -103,7 +104,7 @@ export function RechargeListPage() {
       t('recharge.loadBought'),
       <MoneyText key="b" paisa={sum?.loadBought ?? 0} className="text-2xl font-semibold" />,
       sum && sum.loadBought > 0
-        ? `${t('recharge.cost')} ${num((sum.loadCost / 100).toFixed(0))}`
+        ? `${t('recharge.cost')} ${formatTaka(sum.loadCost, settings.digits)}`
         : undefined,
     ],
   ];

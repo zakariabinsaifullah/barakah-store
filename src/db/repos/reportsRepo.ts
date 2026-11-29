@@ -3,6 +3,7 @@ import type { Db } from '@/db/client';
 import { addDays, daysBetween, dhakaDateOf, type Ymd } from '@/domain/dates';
 import { mulDiv } from '@/domain/money';
 import { cashFlow, type CashFlow, dayEnd, dayStart, netCash } from './cashRepo';
+import { nonCashCosts } from './costsRepo';
 import { returnValue } from './salesRepo';
 
 export interface Range {
@@ -27,6 +28,8 @@ export interface SalesReportRow {
   bkash: number;
   nagad: number;
   rocket: number;
+  /** Card and any other way of paying. */
+  other: number;
   due: number;
 }
 
@@ -46,7 +49,10 @@ export async function salesReport(
   return db.query<SalesReportRow>(
     `SELECT ${label} AS label, COUNT(*) AS count, SUM(s.total) AS total,
             ${method('cash')} AS cash, ${method('bkash')} AS bkash, ${method('nagad')} AS nagad,
-            ${method('rocket')} AS rocket, SUM(s.due) AS due
+            ${method('rocket')} AS rocket,
+            COALESCE(SUM(CASE WHEN s.payment_method NOT IN ('cash', 'bkash', 'nagad', 'rocket')
+              THEN s.paid END), 0) AS other,
+            SUM(s.due) AS due
      FROM sales s LEFT JOIN devices d ON d.id = s.device_id
      WHERE s.deleted = 0 AND s.status = 'completed' AND s.sold_at BETWEEN ? AND ?
      GROUP BY label ORDER BY label ${by === 'device' ? '' : 'DESC'}`,
@@ -57,7 +63,10 @@ export async function salesReport(
 // ───────── 2. profit and loss ─────────
 
 /** Value and cost of goods customers returned in the range. */
-async function returnsInRange(db: Db, range: Range): Promise<{ value: number; cost: number }> {
+export async function returnsInRange(
+  db: Db,
+  range: Range,
+): Promise<{ value: number; cost: number }> {
   const rows = await db.query<{
     qty: number;
     item_qty: number;
@@ -117,6 +126,13 @@ export async function profitLoss(db: Db, range: Range): Promise<ProfitLoss> {
      GROUP BY category ORDER BY amount DESC`,
     b,
   );
+  // Bills paid from outside the shop's cash (see costsRepo) are expenses too.
+  for (const extra of await nonCashCosts(db, range.from, range.to)) {
+    const same = expenses.find((e) => e.category === extra.category);
+    if (same) same.amount += extra.amount;
+    else expenses.push({ ...extra });
+  }
+  expenses.sort((x, y) => y.amount - x.amount);
   const cost = soldCost - returns.cost;
   const grossProfit = sales - returns.value - cost;
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
@@ -276,13 +292,32 @@ export interface ProductSalesRow extends Units {
 
 export async function topProducts(db: Db, range: Range, limit = 50): Promise<ProductSalesRow[]> {
   return db.query<ProductSalesRow>(
+    // What the product really brought in: each line takes its share of the memo's discount and
+    // rounding, and whatever the customer brought back is left out. Whole-number arithmetic,
+    // rounded half up to the paisa.
     `SELECT p.id AS product_id, p.kind, p.name, p.strength, p.units_per_pack, p.base_unit, p.pack_unit,
-            SUM(i.qty) AS qty, SUM(i.line_total) AS total, SUM(i.line_total - i.cost_total) AS profit
-     FROM sale_items i
-     JOIN sales s ON s.id = i.sale_id
-     JOIN products p ON p.id = i.product_id
-     WHERE i.deleted = 0 AND s.deleted = 0 AND s.status = 'completed' AND s.sold_at BETWEEN ? AND ?
-     GROUP BY p.id ORDER BY total DESC LIMIT ?`,
+            SUM(x.net) AS qty, SUM(x.value) AS total, SUM(x.value - x.cost) AS profit
+     FROM (
+       SELECT n.product_id, n.net,
+              CASE WHEN n.subtotal > 0 AND n.qty > 0
+                THEN CAST((n.line_total * n.total * n.net + n.subtotal * n.qty / 2)
+                          / (n.subtotal * n.qty) AS INTEGER)
+                ELSE 0 END AS value,
+              CASE WHEN n.qty > 0
+                THEN CAST((n.cost_total * n.net + n.qty / 2) / n.qty AS INTEGER)
+                ELSE 0 END AS cost
+       FROM (
+         SELECT i.product_id, i.qty, i.line_total, i.cost_total, s.subtotal, s.total,
+                i.qty - COALESCE((SELECT SUM(m.qty) FROM stock_movements m
+                  WHERE m.deleted = 0 AND m.type = 'customer_return'
+                    AND m.ref_type = 'sale_item' AND m.ref_id = i.id), 0) AS net
+         FROM sale_items i JOIN sales s ON s.id = i.sale_id
+         WHERE i.deleted = 0 AND s.deleted = 0 AND s.status = 'completed'
+           AND s.sold_at BETWEEN ? AND ?
+       ) n
+     ) x
+     JOIN products p ON p.id = x.product_id
+     GROUP BY p.id HAVING SUM(x.net) > 0 ORDER BY total DESC LIMIT ?`,
     [...bounds(range), limit],
   );
 }

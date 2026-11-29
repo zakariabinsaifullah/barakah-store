@@ -2,6 +2,7 @@
 import type { Db } from '@/db/client';
 import { addDays, toDhakaIso, type Ymd } from '@/domain/dates';
 import { type RepoCtx, SyncBatch } from './base';
+import { isCostCashEntry } from './costsRepo';
 import { RepoError } from './errors';
 import { getAllSettings, setSettings } from './settingsRepo';
 
@@ -46,6 +47,9 @@ export async function removeCashEntry(ctx: RepoCtx, id: string): Promise<void> {
   );
   if (!rows[0]) throw new RepoError('notFound');
   if (rows[0].entry_type === 'sale_refund') throw new RepoError('refundFixed');
+  // The payment of a monthly bill belongs to "দোকানের খরচ": removing only this half would leave
+  // the bill marked as paid from cash with no cash behind it.
+  if (await isCostCashEntry(ctx.db, id)) throw new RepoError('costLinked');
   const batch = new SyncBatch(ctx);
   batch.softDelete('cash_entries', id);
   await batch.commit();
@@ -104,7 +108,12 @@ export function netCash(f: CashFlow): number {
   );
 }
 
-/** Cash movements from `from` to `to` (both included). Voided sales and purchases do not count. */
+/**
+ * Cash movements from `from` to `to` (both included).
+ * A voided cash sale (or purchase) stays on the day it happened and the money handed back is a
+ * separate row on the day of the void, so the book always matches the drawer. Voids made by an
+ * older version of the app wrote no such row; those are left out as before.
+ */
 export async function cashFlow(db: Db, from: Ymd, to: Ymd): Promise<CashFlow> {
   const range = [dayStart(from), dayEnd(to)];
   const sum = async (sql: string) => (await db.query<{ v: number | null }>(sql, range))[0]?.v ?? 0;
@@ -116,8 +125,11 @@ export async function cashFlow(db: Db, from: Ymd, to: Ymd): Promise<CashFlow> {
   const entry = (type: string) => entries.find((e) => e.entry_type === type)?.v ?? 0;
   return {
     cashSales: await sum(
-      `SELECT SUM(paid) AS v FROM sales WHERE deleted = 0 AND status = 'completed'
-         AND payment_method = 'cash' AND sold_at BETWEEN ? AND ?`,
+      `SELECT SUM(s.paid) AS v FROM sales s WHERE s.deleted = 0 AND s.payment_method = 'cash'
+         AND (s.status = 'completed' OR EXISTS (
+           SELECT 1 FROM cash_entries e WHERE e.deleted = 0 AND e.entry_type = 'sale_refund'
+             AND e.category = 'sale_void' AND e.note = s.invoice_no))
+         AND s.sold_at BETWEEN ? AND ?`,
     ),
     dueCollected: await sum(
       `SELECT -SUM(amount) AS v FROM customer_ledger WHERE deleted = 0 AND entry_type = 'payment'
@@ -127,8 +139,11 @@ export async function cashFlow(db: Db, from: Ymd, to: Ymd): Promise<CashFlow> {
     ownerDeposit: entry('owner_deposit'),
     paidToCompanies:
       (await sum(
-        `SELECT SUM(paid) AS v FROM purchases WHERE deleted = 0 AND status = 'completed'
-           AND purchased_at BETWEEN ? AND ?`,
+        `SELECT SUM(p.paid) AS v FROM purchases p WHERE p.deleted = 0
+           AND (p.status = 'completed' OR EXISTS (
+             SELECT 1 FROM supplier_ledger l WHERE l.deleted = 0 AND l.entry_type = 'payment'
+               AND l.ref_type = 'purchase' AND l.ref_id = p.id AND l.note = 'refund'))
+           AND p.purchased_at BETWEEN ? AND ?`,
       )) +
       (await sum(
         `SELECT -SUM(amount) AS v FROM supplier_ledger WHERE deleted = 0 AND entry_type = 'payment'

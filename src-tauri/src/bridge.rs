@@ -6,7 +6,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -21,6 +21,9 @@ const PAGE: &str = include_str!("../bridge/page.html");
 const MAX_BODY: usize = 64 * 1024;
 /// At most this many items wait on either side, so a stuck phone cannot fill the memory.
 const MAX_QUEUE: usize = 200;
+/// At most this many requests are handled at once; a device that opens thousands of
+/// connections cannot make this small shop PC start thousands of threads.
+const MAX_CONNECTIONS: usize = 16;
 
 #[derive(Default)]
 struct Shared {
@@ -30,13 +33,16 @@ struct Shared {
     /// SMS texts received from the phone, waiting for the app to collect them.
     sms: Mutex<Vec<Value>>,
     last_seen: Mutex<Option<Instant>>,
-    stop: AtomicBool,
+    /// Requests being handled right now.
+    busy: AtomicUsize,
 }
 
 #[derive(Default)]
 pub struct BridgeState {
     shared: Arc<Shared>,
-    port: Mutex<Option<u16>>,
+    /// The port in use and the stop switch of ITS listener. Each listener has its own switch,
+    /// so stopping an old one can never silence the one that replaces it.
+    running: Mutex<Option<(u16, Arc<AtomicBool>)>>,
 }
 
 #[derive(Serialize)]
@@ -167,11 +173,19 @@ fn handle(mut stream: TcpStream, shared: &Shared) {
         }
         ("POST", "/api/sms") => match serde_json::from_slice::<Value>(&body) {
             Ok(v) if v.get("body").and_then(|b| b.as_str()).is_some_and(|b| !b.trim().is_empty()) => {
+                // Only the two text fields are kept, whatever else was sent.
+                let text = |key: &str| v.get(key).and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let clean = json!({ "sender": text("sender"), "body": text("body") });
                 let mut queue = lock(&shared.sms);
                 if queue.len() < MAX_QUEUE {
-                    queue.push(v);
+                    queue.push(clean);
+                    drop(queue);
+                    json_ok(&mut stream, &json!({ "ok": true }));
+                } else {
+                    // Say so, instead of telling the phone "sent" and dropping the message.
+                    drop(queue);
+                    respond(&mut stream, "503 Service Unavailable", "text/plain", b"queue full");
                 }
-                json_ok(&mut stream, &json!({ "ok": true }));
             }
             _ => respond(&mut stream, "400 Bad Request", "text/plain", b"bad request"),
         },
@@ -185,43 +199,53 @@ pub fn bridge_start(state: State<'_, BridgeState>, port: u16, token: String) -> 
     if token.len() < 8 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err(AppError::new("bridge", "bad pairing code"));
     }
-    *lock(&state.shared.token) = token;
-    let mut running = lock(&state.port);
-    if *running != Some(port) {
-        // A different port (or first start): stop the old listener and open a new one.
-        if running.is_some() {
-            state.shared.stop.store(true, Ordering::SeqCst);
-            std::thread::sleep(Duration::from_millis(250));
-        }
+    // Bind the new port BEFORE touching the old listener: if the port is taken, the bridge
+    // that was working keeps working and the state stays truthful.
+    let mut running = lock(&state.running);
+    if running.as_ref().map(|r| r.0) != Some(port) {
         let listener = TcpListener::bind(("0.0.0.0", port))
             .map_err(|e| AppError::new("bridge_port", e.to_string()))?;
         listener
             .set_nonblocking(true)
             .map_err(|e| AppError::new("bridge", e.to_string()))?;
-        state.shared.stop.store(false, Ordering::SeqCst);
+        if let Some((_, old_stop)) = running.take() {
+            old_stop.store(true, Ordering::SeqCst);
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_flag = Arc::clone(&stop);
         let shared = Arc::clone(&state.shared);
         std::thread::spawn(move || loop {
-            if shared.stop.load(Ordering::SeqCst) {
+            if stop_flag.load(Ordering::SeqCst) {
                 break;
             }
             match listener.accept() {
                 Ok((stream, _)) => {
+                    if shared.busy.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+                        // Too many at once: drop this one (the phone page simply asks again).
+                        continue;
+                    }
                     let _ = stream.set_nonblocking(false);
+                    shared.busy.fetch_add(1, Ordering::SeqCst);
                     let shared = Arc::clone(&shared);
-                    std::thread::spawn(move || handle(stream, &shared));
+                    std::thread::spawn(move || {
+                        handle(stream, &shared);
+                        shared.busy.fetch_sub(1, Ordering::SeqCst);
+                    });
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(60)),
             }
         });
-        *running = Some(port);
+        *running = Some((port, stop));
     }
+    *lock(&state.shared.token) = token;
     Ok(BridgeInfo { port, ips: local_ips() })
 }
 
 #[tauri::command]
 pub fn bridge_stop(state: State<'_, BridgeState>) {
-    state.shared.stop.store(true, Ordering::SeqCst);
-    *lock(&state.port) = None;
+    if let Some((_, stop)) = lock(&state.running).take() {
+        stop.store(true, Ordering::SeqCst);
+    }
     lock(&state.shared.pending).clear();
     *lock(&state.shared.last_seen) = None;
 }
@@ -229,7 +253,7 @@ pub fn bridge_stop(state: State<'_, BridgeState>) {
 /// Offers something to dial on the phone page. `item` is { id, title, sub, dial }.
 #[tauri::command]
 pub fn bridge_push(state: State<'_, BridgeState>, item: Value) -> AppResult<()> {
-    if lock(&state.port).is_none() {
+    if lock(&state.running).is_none() {
         return Err(AppError::new("bridge_off", "the phone bridge is not running"));
     }
     let mut pending = lock(&state.shared.pending);
@@ -248,7 +272,7 @@ pub fn bridge_take_sms(state: State<'_, BridgeState>) -> Vec<Value> {
 
 #[tauri::command]
 pub fn bridge_status(state: State<'_, BridgeState>) -> BridgeStatus {
-    let port = *lock(&state.port);
+    let port = lock(&state.running).as_ref().map(|r| r.0);
     BridgeStatus {
         running: port.is_some(),
         port,

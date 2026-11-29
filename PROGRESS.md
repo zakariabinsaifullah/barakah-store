@@ -369,3 +369,69 @@ Tested: Rust test (data gone, schema back, writable). Not run in the app: it wou
 - Cash in and send money now need a valid customer number.
 
 Tested (Vitest): grouping and spoken words, what is known about a number, repeat detection, the voice setting. Not checked: the screens in the app, and whether the voice works on the shop PC.
+
+## Whole-app audit and fixes (2026-11-29; after 0.3.2)
+Five-area read of the code (Rust/backup/bridge, sync, sales/purchase/stock, MFS/recharge, screens), then fixes.
+
+Money, stock, cash book
+- [x] A purchase or opening stock joins an existing batch only when the MRP and cost are the same too; a different price gets its own batch (new stock no longer sells at an old price).
+- [x] Void, return and due payment run one at a time (shared `serial` queue in `base.ts`); reversal rows of a void have ids worked out from the original (`derivedId`), so the same void on two computers counts once. Same for MFS and recharge cancels.
+- [x] Voiding a cash sale or a paid purchase writes the money handed back on the day of the void; the original day no longer changes.
+- [x] Several partial returns can never refund more than the line; the promise made with a sale is cancelled when the sale is voided.
+- [x] A promise paid early is marked kept; "missed" is worked out when read and no longer written at start-up; an old missed promise is hidden once a newer one exists.
+- [x] Today's numbers and "top products" take returns (and the memo discount) into account; sales report has an "other" payment column; cash-book report shows mobile-banking/recharge cash.
+- [x] Repos refuse fractional discounts and paid amounts; customer import skips customers already there.
+- [x] Migration 0011: missing indexes. One product's stock is read directly from its movements instead of through the whole-shop view.
+
+Sync
+- [x] Sign-in is kept between starts (the Firebase app name is now fixed).
+- [x] Rows held for a wrong clock no longer block the queue; the server time is asked again when the clock looked wrong; MFS and recharge rows are sent even with a wrong clock.
+- [x] A download saves its place after every page and stops cleanly at the daily read limit; a send that hangs offline times out; a batch that already reached the cloud is not mistaken for a rules problem.
+- [x] Rows written by a newer app version that this version could not store are fetched again after the update.
+- [x] Join from a backup can no longer leave a copy of computer A; "download everything" is refused on a computer with its own sales; signing in on a separately set-up computer against a cloud that has another computer's data is refused.
+- [x] Setup guide: switch off self sign-up in Firebase.
+
+Backup, restore, phone bridge (Rust)
+- [x] A backup is written as `.db.part` and renamed when complete; a missing last backup file is noticed at start.
+- [x] Restore copies next to the live file and swaps by rename; restoring the live file onto itself is refused; old `pre-restore` copies are pruned to three; restore/reset never leave the app without a connection.
+- [x] A database from a newer app version is refused; if the database cannot be opened a message window says so instead of the app not appearing.
+- [x] Bridge: a failed port change keeps the old port working; at most 16 requests at once; a full SMS queue answers "full" instead of "sent".
+
+Screens
+- [x] Leaving the POS, the purchase form or the stock count with unsaved work asks first; F2/F9 and Ctrl+S are ignored while a form window is open; a click outside a form window no longer closes it.
+- [x] POS: Enter always picks from the text as typed (barcode scanners), held carts keep paid/method/promise/note, "clear" asks first, database errors show a message.
+- [x] PIN lock: nothing underneath can be clicked, focused or reached by a shortcut; repeated wrong PINs wait longer.
+- [x] Stock count keeps numbers typed under another filter. Sales list totals come from the database (not the 1000 rows shown).
+- [x] Memo: discount line includes item discounts, rounding is shown, "previous due" only on the day of the sale; the print dialog cannot open twice; 80 mm width narrowed to 70 mm.
+- [x] MFS: picking a customer no longer replaces a typed number; only cash in/out/send money messages can be recorded from the inbox, with the fee; a TrxID already recorded is refused; "Recharge Tk 50" is not read as a fee; recharge must be whole taka.
+- [x] Purchase grid scrolls sideways as one block on 1366 px; less-used screens load on first use (start-up script 1.9 MB → 1.2 MB); an error page with a reload button.
+
+Checks: `typecheck`, `lint`, 112 Vitest tests, `build`, `cargo check`, 12 `cargo test` tests all pass.
+Not checked: none of this was opened in the running app, and sync was not run against real Firebase.
+
+Left for later (not done):
+- [ ] Content-Security-Policy in `tauri.conf.json` (needs testing in the running app with Firebase).
+- [ ] Load the Firebase library only when sync is on.
+- [ ] `synchronous = FULL` (owner's choice: safer in a power cut, slightly slower); a second read-only connection so a backup does not pause the POS.
+- [ ] A customer or product deleted on one computer while another used it offline disappears from balance/stock views.
+- [ ] Virtualised stock-count table; raw numbers in report CSV.
+- [ ] Release workflow: pin actions by commit, check `latest.json` lists every platform.
+
+## Six feature improvements (2026-11-29, owner's request)
+- [x] Alerts: stock whose expiry has passed no longer counts towards "low / out of stock"; new alert "স্টক শূন্যের নিচে (গুনে মিলান)" for a batch below zero.
+- [x] Purchase form: asks before saving when an expiry date has already passed or the MRP is below the cost.
+- [x] Mobile banking: one more confirmation for an amount of ৳50,000 or more, and when cash going out is more than the mobile-banking drawer holds.
+- [x] Stock count: typed as strips/boxes and loose pieces in two boxes (one box for products sold only by the piece).
+- [x] Cash reconcile: "পার্থক্য হিসাবে তুলুন" writes today's shortage as an expense "ক্যাশ কম" (or extra as income "ক্যাশ বেশি"), so there is a record and the book matches the drawer.
+- [x] POS: when the total changes after "জমা" was typed, a warning shows with a one-click "make paid equal to the total", and saving asks once with total, paid and due.
+
+Checks: `typecheck`, `lint`, 112 Vitest tests and `build` pass (alert test extended for expired-only stock). Not checked: none of the six was opened in the running app.
+
+## Shop costs menu (2026-11-29, owner's request)
+- [x] Migration 0012: synced table `shop_costs` (monthly bills and one-time fixed costs).
+- [x] Menu "দোকানের খরচ" → "মাসিক খরচ": one screen per month (previous / next), add a bill with name, amount, date and "paid from the shop's cash"; month total; month-by-month totals; a reminder of usual bills not yet entered this month, filled in with last month's amount on one click.
+- [x] A bill paid from the shop's cash is also written in the cash book as that day's expense (same save); one paid from outside is not in the cash book but is counted as an expense in the profit report. Either way it is counted once. Its cash-book row can only be removed from the cost screen.
+- [x] Menu "দোকানের খরচ" → "স্থায়ী খরচ": জামানত, ডেকোরেশন, ইলেকট্রিক কাজ… with a total. A record only: not in the cash book, not in profit.
+
+Tested (Vitest, 2 tests): cash book and profit count a monthly cost once, removing a cost removes its cash row, fixed costs stay out of both, the "not entered yet" reminder. Not checked: the two screens in the running app; sync of the new table against real Firebase.
+Not built: editing a saved cost (remove it and add it again); a "fixed costs" line in any report.

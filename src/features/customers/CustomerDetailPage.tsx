@@ -191,7 +191,7 @@ export function CustomerDetailPage() {
   });
   const { data: promises = [] } = useQuery({
     queryKey: ['customer', id, 'promises'],
-    queryFn: () => listPromises(ctx.db, id),
+    queryFn: () => listPromises(ctx.db, id, todayDhaka()),
   });
 
   if (isPending) return null;

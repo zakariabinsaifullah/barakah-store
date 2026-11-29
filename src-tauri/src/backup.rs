@@ -59,7 +59,19 @@ pub fn backup(conn: &Connection, dest: &Path) -> AppResult<BackupInfo> {
     let dest_str = dest
         .to_str()
         .ok_or_else(|| AppError::new("bad_path", "backup path is not valid UTF-8"))?;
-    conn.execute("VACUUM INTO ?1", [dest_str])?;
+    // Written under a temporary name and renamed when complete: if the app is closed or the
+    // power goes half-way, no half-written file is ever left looking like a good backup
+    // (".db.part" is not a backup name, so it is never listed, restored or counted).
+    let part = sidecar(dest, ".part");
+    let part_str = part
+        .to_str()
+        .ok_or_else(|| AppError::new("bad_path", "backup path is not valid UTF-8"))?;
+    let _ = std::fs::remove_file(&part);
+    if let Err(e) = conn.execute("VACUUM INTO ?1", [part_str]) {
+        let _ = std::fs::remove_file(&part);
+        return Err(e.into());
+    }
+    std::fs::rename(&part, dest)?;
     Ok(BackupInfo {
         path: dest_str.to_string(),
         size: std::fs::metadata(dest)?.len(),
@@ -130,6 +142,25 @@ pub fn validate(path: &Path) -> AppResult<BackupValidation> {
     })
 }
 
+/// Keeps the newest `keep` "pre-restore-<seconds>.db" safety copies; each is a full database.
+fn prune_safety_copies(data_dir: &Path, keep: usize) {
+    let Ok(entries) = std::fs::read_dir(data_dir) else {
+        return;
+    };
+    let mut found: Vec<(u64, PathBuf)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let secs = name.strip_prefix("pre-restore-")?.strip_suffix(".db")?.parse().ok()?;
+            Some((secs, e.path()))
+        })
+        .collect();
+    found.sort_by_key(|f| std::cmp::Reverse(f.0));
+    for (_, path) in found.into_iter().skip(keep) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 fn sidecar(db_path: &Path, suffix: &str) -> PathBuf {
     let mut s = db_path.as_os_str().to_owned();
     s.push(suffix);
@@ -151,6 +182,16 @@ pub fn restore(state: &DbState, src: &Path) -> AppResult<String> {
         ));
     }
 
+    // Restoring the live database onto itself would empty it.
+    if let (Ok(a), Ok(b)) = (src.canonicalize(), state.db_path.canonicalize()) {
+        if a == b {
+            return Err(AppError::new(
+                "invalid_backup",
+                "this is the database in use, not a backup file",
+            ));
+        }
+    }
+
     let mut guard = state
         .conn
         .lock()
@@ -167,21 +208,38 @@ pub fn restore(state: &DbState, src: &Path) -> AppResult<String> {
         std::fs::copy(&state.db_path, &safety)?;
     }
 
+    // The backup is first copied next to the live file and flushed to disk. The live file is
+    // only replaced by a rename, which either happens completely or not at all: a power cut
+    // during a restore can no longer leave a half-copied database.
+    let staged = sidecar(&state.db_path, ".restore-tmp");
+    let stage = || -> AppResult<()> {
+        std::fs::copy(src, &staged)?;
+        std::fs::File::open(&staged)?.sync_all()?;
+        Ok(())
+    };
+    if let Err(e) = stage() {
+        let _ = std::fs::remove_file(&staged);
+        return Err(e);
+    }
+
     // Close the connection before touching the files.
     *guard = None;
-    for suffix in ["-wal", "-shm"] {
-        let p = sidecar(&state.db_path, suffix);
-        if p.exists() {
-            std::fs::remove_file(p)?;
+    let swap = || -> AppResult<()> {
+        for suffix in ["-wal", "-shm"] {
+            let p = sidecar(&state.db_path, suffix);
+            if p.exists() {
+                std::fs::remove_file(p)?;
+            }
         }
-    }
-    let copied = std::fs::copy(src, &state.db_path);
-    let reopened = copied
-        .map_err(AppError::from)
-        .and_then(|_| db::open(&state.db_path));
+        std::fs::rename(&staged, &state.db_path)?;
+        Ok(())
+    };
+    let reopened = swap().and_then(|_| db::open(&state.db_path));
+    let _ = std::fs::remove_file(&staged);
     match reopened {
         Ok(conn) => {
             *guard = Some(conn);
+            prune_safety_copies(&state.data_dir, 3);
             Ok(safety.to_string_lossy().into_owned())
         }
         Err(e) => {
@@ -364,17 +422,23 @@ pub fn reset(state: &DbState) -> AppResult<()> {
         .map_err(|_| AppError::new("lock", "database lock poisoned"))?;
     // Close the connection before touching the files.
     *guard = None;
-    for path in [
-        state.db_path.clone(),
-        sidecar(&state.db_path, "-wal"),
-        sidecar(&state.db_path, "-shm"),
-    ] {
-        if path.exists() {
-            std::fs::remove_file(path)?;
+    let wipe = || -> AppResult<()> {
+        for path in [
+            state.db_path.clone(),
+            sidecar(&state.db_path, "-wal"),
+            sidecar(&state.db_path, "-shm"),
+        ] {
+            if path.exists() {
+                std::fs::remove_file(path)?;
+            }
         }
-    }
+        Ok(())
+    };
+    let wiped = wipe();
+    // Whatever happened (a file held by an antivirus, say), the app must not be left without
+    // a database connection.
     *guard = Some(db::open(&state.db_path)?);
-    Ok(())
+    wiped
 }
 
 #[tauri::command]
@@ -472,6 +536,25 @@ mod tests {
             })
             .unwrap();
         assert_eq!(m, "after");
+    }
+
+    #[test]
+    fn restoring_the_live_file_onto_itself_is_refused_and_no_part_file_is_left() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = state_in(dir.path());
+        set(&state, "marker", "kept");
+        let live = state.db_path.clone();
+        assert!(restore(&state, &live).is_err());
+        assert_eq!(get(&state, "marker").as_deref(), Some("kept"));
+
+        let dest = dir.path().join("barakahstore_A_2026-11-29_1200.db");
+        {
+            let guard = state.conn.lock().unwrap();
+            backup(guard.as_ref().unwrap(), &dest).unwrap();
+        }
+        assert!(dest.is_file());
+        assert!(!sidecar(&dest, ".part").exists());
+        assert!(validate(&dest).unwrap().ok);
     }
 
     #[test]

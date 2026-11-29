@@ -318,7 +318,10 @@ function BuyForm({ account, onClose }: { account: RechargeAccountRow; onClose: (
         <SelectField
           label={t('mfsAgent.company')}
           value={company?.id ?? ''}
-          onChange={(e) => setCompanyId(e.target.value)}
+          onChange={(e) => {
+            setCompanyId(e.target.value);
+            setSrId(''); // an SR belongs to one company
+          }}
         >
           {matching.map((co) => (
             <option key={co.id} value={co.id}>

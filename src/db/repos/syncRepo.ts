@@ -10,8 +10,41 @@ import type { SyncOutboxRow } from '@/db/schema';
 import { toDhakaIso } from '@/domain/dates';
 import { isSyncedTable, type SyncedTable } from '@/sync/tables';
 
-export async function listOutbox(db: Db, limit: number): Promise<SyncOutboxRow[]> {
-  return db.query<SyncOutboxRow>('SELECT * FROM sync_outbox ORDER BY seq LIMIT ?', [limit]);
+/** The oldest waiting entries; with `only`, just those of the given tables. */
+export async function listOutbox(
+  db: Db,
+  limit: number,
+  only?: readonly string[],
+): Promise<SyncOutboxRow[]> {
+  if (!only) {
+    return db.query<SyncOutboxRow>('SELECT * FROM sync_outbox ORDER BY seq LIMIT ?', [limit]);
+  }
+  return db.query<SyncOutboxRow>(
+    `SELECT * FROM sync_outbox WHERE tbl IN (${only.map(() => '?').join(', ')})
+     ORDER BY seq LIMIT ?`,
+    [...only, limit],
+  );
+}
+
+/** How many waiting entries belong to tables other than the given ones. */
+export async function countOutboxOutside(db: Db, tables: readonly string[]): Promise<number> {
+  const rows = await db.query<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM sync_outbox WHERE tbl NOT IN (${tables.map(() => '?').join(', ')})`,
+    [...tables],
+  );
+  return rows[0]?.n ?? 0;
+}
+
+/** The newest migration this database has run. */
+export async function schemaVersion(db: Db): Promise<number> {
+  try {
+    const rows = await db.query<{ v: number | null }>(
+      'SELECT MAX(version) AS v FROM schema_migrations',
+    );
+    return rows[0]?.v ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 export async function loadRow(
@@ -60,22 +93,58 @@ async function columnsOf(db: Db, table: SyncedTable): Promise<string[]> {
   return cols;
 }
 
+export interface ApplyResult {
+  /** Rows that were new here or newer than the local copy. */
+  changed: number;
+  /**
+   * Rows this version of the app could not store in full (a table or a column it does not
+   * know yet, written by a newer version on another computer). They must be fetched again
+   * after this computer is updated.
+   */
+  unreadable: number;
+}
+
 /**
  * Stores rows that came from the cloud. A row replaces the local one only when its stamp is
  * newer (last writer wins), so applying the same row twice changes nothing.
- * Returns how many rows were offered.
  */
 export async function applyRemoteRows(
   db: Db,
   rows: { table: string; row: Record<string, unknown> }[],
-): Promise<number> {
-  const stmts: Stmt[] = [];
+): Promise<ApplyResult> {
+  // What is already here, so rows that change nothing are neither written nor counted.
+  const local = new Map<string, string>();
+  const idsByTable = new Map<SyncedTable, string[]>();
   for (const { table, row } of rows) {
-    if (!isSyncedTable(table) || typeof row.id !== 'string' || typeof row.hlc !== 'string')
+    if (!isSyncedTable(table) || typeof row.id !== 'string') continue;
+    idsByTable.set(table, [...(idsByTable.get(table) ?? []), row.id]);
+  }
+  for (const [table, ids] of idsByTable) {
+    for (let i = 0; i < ids.length; i += 400) {
+      const chunk = ids.slice(i, i + 400);
+      const found = await db.query<{ id: string; hlc: string }>(
+        `SELECT id, hlc FROM ${table} WHERE id IN (${chunk.map(() => '?').join(', ')})`,
+        chunk,
+      );
+      for (const f of found) local.set(`${table}|${f.id}`, f.hlc);
+    }
+  }
+
+  const stmts: Stmt[] = [];
+  let unreadable = 0;
+  for (const { table, row } of rows) {
+    if (!isSyncedTable(table)) {
+      unreadable += 1;
       continue;
+    }
+    if (typeof row.id !== 'string' || typeof row.hlc !== 'string') continue;
     // Only columns this version of the app knows; anything newer is ignored.
-    const cols = (await columnsOf(db, table)).filter((c) => c in row);
+    const known = await columnsOf(db, table);
+    if (Object.keys(row).some((c) => !known.includes(c))) unreadable += 1;
+    const cols = known.filter((c) => c in row);
     if (!cols.includes('id')) continue;
+    const mine = local.get(`${table}|${row.id}`);
+    if (mine !== undefined && !(row.hlc > mine)) continue;
     const sets = cols.filter((c) => c !== 'id').map((c) => `${c} = excluded.${c}`);
     stmts.push({
       sql:
@@ -87,8 +156,8 @@ export async function applyRemoteRows(
       }),
     });
   }
-  await db.batch(stmts);
-  return stmts.length;
+  if (stmts.length > 0) await db.batch(stmts);
+  return { changed: stmts.length, unreadable };
 }
 
 // ───────── bookkeeping ─────────

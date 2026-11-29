@@ -2,7 +2,7 @@
 import type { Db } from '@/db/client';
 import type { CustomerLedgerRow, DuePromiseRow, PaymentMethod } from '@/db/schema';
 import { toDhakaIso, type Ymd } from '@/domain/dates';
-import { type RepoCtx, SyncBatch } from './base';
+import { type RepoCtx, serial, SyncBatch } from './base';
 import { getCustomer } from './customersRepo';
 import { RepoError } from './errors';
 
@@ -29,22 +29,44 @@ export async function getStatement(db: Db, customerId: string): Promise<Statemen
   });
 }
 
-export async function listPromises(db: Db, customerId: string): Promise<DuePromiseRow[]> {
-  return db.query<DuePromiseRow>(
+/**
+ * A customer's promises, newest date first. A pending promise whose day has passed is shown
+ * as "missed". That is worked out here and never written: a computer that was switched off
+ * must not overwrite a promise another computer has already marked as kept.
+ */
+export async function listPromises(
+  db: Db,
+  customerId: string,
+  today?: Ymd,
+): Promise<DuePromiseRow[]> {
+  const rows = await db.query<DuePromiseRow>(
     `SELECT * FROM due_promises WHERE customer_id = ? AND deleted = 0
      ORDER BY promised_date DESC, id DESC LIMIT 20`,
     [customerId],
+  );
+  if (!today) return rows;
+  return rows.map((r) =>
+    r.status === 'pending' && r.promised_date < today ? { ...r, status: 'missed' } : r,
   );
 }
 
 /**
  * "বাকি জমা নিন": the customer pays some or all of the due.
- * Pending promises are marked kept when the payment covers them or clears the balance.
+ * Pending promises are marked kept when the payment covers the promised amount (also when it
+ * is paid before the promised day) or clears the balance.
  */
-export async function receivePayment(
+export function receivePayment(
   ctx: RepoCtx,
   input: { customerId: string; amount: number; method: PaymentMethod; note?: string | null },
-  today: Ymd,
+  /** No longer needed; kept so callers do not have to change. */
+  _today?: Ymd,
+): Promise<number> {
+  return serial(() => receivePaymentNow(ctx, input));
+}
+
+async function receivePaymentNow(
+  ctx: RepoCtx,
+  input: { customerId: string; amount: number; method: PaymentMethod; note?: string | null },
 ): Promise<number> {
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw new RepoError('badAmount');
   const customer = await getCustomer(ctx.db, input.customerId);
@@ -65,9 +87,8 @@ export async function receivePayment(
     [customer.id],
   );
   for (const promise of pending) {
-    const dueNow = promise.promised_date <= today;
     const covered = promise.amount !== null && input.amount >= promise.amount;
-    if (newBalance <= 0 || (dueNow && covered)) {
+    if (newBalance <= 0 || covered) {
       batch.update('due_promises', promise.id, { status: 'kept' });
     }
   }
@@ -112,17 +133,4 @@ export async function setPromise(
     note: input.note?.trim() || null,
   });
   await batch.commit();
-}
-
-/** Promises whose day has passed without being kept become "missed". Returns how many. */
-export async function markMissedPromises(ctx: RepoCtx, today: Ymd): Promise<number> {
-  const late = await ctx.db.query<{ id: string }>(
-    "SELECT id FROM due_promises WHERE status = 'pending' AND deleted = 0 AND promised_date < ?",
-    [today],
-  );
-  if (late.length === 0) return 0;
-  const batch = new SyncBatch(ctx);
-  for (const p of late) batch.update('due_promises', p.id, { status: 'missed' });
-  await batch.commit();
-  return late.length;
 }

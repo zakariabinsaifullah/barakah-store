@@ -211,7 +211,8 @@ button:not(:disabled) {
     color: #000;
   }
   .print-80 {
-    width: 74mm;
+    /* 80 mm rolls print about 72 mm wide; stay inside it so the amounts are never cut. */
+    width: 70mm;
     font-size: 9.5pt;
   }
   .print-a5 {

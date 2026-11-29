@@ -94,6 +94,11 @@ describe('mobile banking', () => {
     });
     expect(await wallet(agent)).toBe(4_000_000);
     expect(await mfsCashBalance(db)).toBe(3_000_000);
+    // The same TrxID again (typed by hand, then recorded from its SMS) is refused.
+    await expect(
+      recordMfsTxn(ctx, { accountId: agent, type: 'cash_in', amount: 1_000_000, trxId: ' ab12 ' }),
+    ).rejects.toThrow('mfsDuplicateTrx');
+    expect(await wallet(agent)).toBe(4_000_000);
     // Cash out ৳5,000: wallet up, drawer down.
     await recordMfsTxn(ctx, { accountId: agent, type: 'cash_out', amount: 500_000 });
     expect(await wallet(agent)).toBe(4_500_000);

@@ -144,6 +144,41 @@ describe('purchases', () => {
     ).rejects.toThrow('expiryRequired');
   });
 
+  it('keeps a new price in its own batch, even with the same batch number and expiry', async () => {
+    const p = await product('Napa');
+    const buy = (over: Partial<PurchaseLineInput>) =>
+      createPurchase(ctx, {
+        companyId: company,
+        srId: null,
+        supplierInvoiceNo: null,
+        lines: [line(p, over)],
+        discount: 0,
+        paid: 0,
+        updatePrices: false,
+      });
+    // Typed wrong (৳1.20 instead of ৳12), voided, then entered again correctly.
+    await voidPurchase(ctx, await buy({ costPerPack: 100, mrpPerPack: 120 }));
+    await buy({});
+    await buy({}); // the same price again joins the same batch
+    const withStock = (await listBatches(db, p)).filter((b) => b.qty > 0);
+    expect(withStock).toHaveLength(1);
+    expect(withStock[0]).toMatchObject({ qty: 200, mrp_per_pack: 1200 });
+    const sold = await createSale(
+      ctx,
+      'A',
+      {
+        customerId: null,
+        lines: [{ productId: p, qty: 10 }],
+        discount: 0,
+        paid: 1200,
+        paymentMethod: 'cash',
+        roundToTaka: true,
+      },
+      TODAY,
+    );
+    expect(sold.total).toBe(1200);
+  });
+
   it('can be voided until something from it is sold', async () => {
     const a = await product('A');
     const buy = () =>

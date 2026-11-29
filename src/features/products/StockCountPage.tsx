@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardCheck, Save } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
+import { useLeaveGuard } from '@/app/useLeaveGuard';
 import { useSave } from '@/app/useSave';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
@@ -34,7 +35,13 @@ export function StockCountPage() {
   const kind = (params.get('kind') === 'variety' ? 'variety' : 'medicine') as ProductKind;
   const [companyId, setCompanyId] = useState('');
   const [rack, setRack] = useState('');
-  const [counted, setCounted] = useState<Record<string, string>>({});
+  /** What was typed per batch: whole packs (strips, boxes) and loose pieces, separately. */
+  const [counted, setCounted] = useState<Record<string, { packs: string; pieces: string }>>({});
+  const type = (batchId: string, part: 'packs' | 'pieces', value: string) =>
+    setCounted((c) => ({
+      ...c,
+      [batchId]: { ...(c[batchId] ?? { packs: '', pieces: '' }), [part]: value },
+    }));
   const [confirm, setConfirm] = useState(false);
 
   const { data: companies = [] } = useQuery({
@@ -48,13 +55,23 @@ export function StockCountPage() {
       listCountSheet(ctx.db, { kind, companyId: companyId || undefined, rack: rack || undefined }),
   });
 
-  const changes = rows
-    .map((r) => {
-      const text = counted[r.batch_id]?.trim() ?? '';
-      const n = text ? parseIntLoose(text) : null;
-      return { row: r, typed: !!text, n, bad: !!text && n === null };
-    })
-    .filter((c) => c.typed);
+  // Every row that has been on screen is remembered, so numbers typed under one shelf or
+  // company filter are still saved after the filter is changed.
+  const seen = useRef(new Map<string, (typeof rows)[number]>());
+  for (const r of rows) seen.current.set(r.batch_id, r);
+  const changes = Object.entries(counted).flatMap(([batchId, raw]) => {
+    const row = seen.current.get(batchId);
+    const packsText = raw.packs.trim();
+    const piecesText = raw.pieces.trim();
+    if (!row || (!packsText && !piecesText)) return [];
+    // An empty box counts as zero: "3 strips" alone means 3 strips and no loose pieces.
+    const packs = packsText ? parseIntLoose(packsText) : 0;
+    const pieces = piecesText ? parseIntLoose(piecesText) : 0;
+    const bad = packs === null || pieces === null || packs < 0 || pieces < 0;
+    return [{ row, n: bad ? null : packs * row.units_per_pack + pieces, bad }];
+  });
+  const changeOf = new Map(changes.map((c) => [c.row.batch_id, c]));
+  const guard = useLeaveGuard(changes.length > 0);
   const anyBad = changes.some((c) => c.bad);
   const differing = changes.filter((c) => c.n !== null && c.n !== c.row.qty);
 
@@ -122,12 +139,12 @@ export function StockCountPage() {
                   {t('term.batch')} / {t('term.expiry')}
                 </th>
                 <th className={cn(th, 'text-right')}>{t('stock.currentQty')}</th>
-                <th className={cn(th, 'w-56 text-right')}>{t('count.counted')}</th>
+                <th className={cn(th, 'w-80 text-right')}>{t('count.counted')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
-                const change = changes.find((c) => c.row.batch_id === r.batch_id);
+                const change = changeOf.get(r.batch_id);
                 const differs = !!change && change.n !== null && change.n !== r.qty;
                 return (
                   <tr
@@ -155,21 +172,50 @@ export function StockCountPage() {
                     </td>
                     <td className={td}>
                       <div className="flex items-center justify-end gap-2">
+                        {/* Counted the way it sits on the shelf: strips (or boxes) and loose
+                            pieces, like everywhere else in the app. */}
+                        {r.units_per_pack > 1 && r.pack_unit && (
+                          <>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={counted[r.batch_id]?.packs ?? ''}
+                              onChange={(e) => type(r.batch_id, 'packs', e.target.value)}
+                              placeholder={withDigits(
+                                String(Math.trunc(r.qty / r.units_per_pack)),
+                                settings.digits,
+                              )}
+                              aria-label={`${t('count.counted')} (${unitLabel(r.pack_unit)})`}
+                              className={cn(
+                                'h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-right placeholder:text-subtle',
+                                change?.bad && 'border-danger',
+                              )}
+                            />
+                            <span className="w-10 text-sm text-muted">
+                              {unitLabel(r.pack_unit)}
+                            </span>
+                          </>
+                        )}
                         <input
                           type="text"
                           inputMode="numeric"
-                          value={counted[r.batch_id] ?? ''}
-                          onChange={(e) =>
-                            setCounted((c) => ({ ...c, [r.batch_id]: e.target.value }))
-                          }
-                          placeholder={withDigits(String(r.qty), settings.digits)}
-                          aria-label={t('count.counted')}
+                          value={counted[r.batch_id]?.pieces ?? ''}
+                          onChange={(e) => type(r.batch_id, 'pieces', e.target.value)}
+                          placeholder={withDigits(
+                            String(
+                              r.units_per_pack > 1 && r.pack_unit
+                                ? r.qty % r.units_per_pack
+                                : r.qty,
+                            ),
+                            settings.digits,
+                          )}
+                          aria-label={`${t('count.counted')} (${unitLabel(r.base_unit)})`}
                           className={cn(
-                            'h-10 w-24 rounded-lg border border-line-strong bg-surface px-2 text-right placeholder:text-subtle',
+                            'h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-right placeholder:text-subtle',
                             change?.bad && 'border-danger',
                           )}
                         />
-                        <span className="w-12 text-sm text-muted">{unitLabel(r.base_unit)}</span>
+                        <span className="w-10 text-sm text-muted">{unitLabel(r.base_unit)}</span>
                       </div>
                     </td>
                   </tr>
@@ -188,6 +234,7 @@ export function StockCountPage() {
         })}
         onConfirm={() => void apply()}
       />
+      {guard.dialog}
     </div>
   );
 }

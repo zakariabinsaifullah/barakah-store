@@ -6,7 +6,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
+import { useLeaveGuard } from '@/app/useLeaveGuard';
 import { PageHeader } from '@/components/PageHeader';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { CheckField, SelectField, TextField } from '@/components/ui/field';
 import { MoneyText, QtyText } from '@/components/values';
@@ -19,7 +21,7 @@ import {
   searchProducts,
 } from '@/db/repos/productsRepo';
 import { createPurchase } from '@/db/repos/purchasesRepo';
-import { parseExpiryInput } from '@/domain/dates';
+import { parseExpiryInput, todayDhaka } from '@/domain/dates';
 import { parseIntLoose, withDigits } from '@/domain/digits';
 import { mulDiv, paisaToInput, toPaisa } from '@/domain/money';
 import { cn } from '@/lib/cn';
@@ -47,7 +49,7 @@ export interface PurchaseStart {
 const cell =
   'h-10 w-full rounded-lg border border-line-strong bg-surface px-2 placeholder:text-subtle';
 const GRID =
-  'grid grid-cols-[minmax(11rem,1fr)_6.5rem_6rem_5rem_4.5rem_6rem_6rem_6.5rem_2.25rem] gap-x-2';
+  'grid grid-cols-[minmax(9rem,1fr)_6.5rem_6rem_5rem_4.5rem_6rem_6rem_6.5rem_2.25rem] gap-x-2';
 
 export function PurchaseFormPage() {
   const { t } = useTranslation();
@@ -73,6 +75,9 @@ export function PurchaseFormPage() {
   const [note, setNote] = useState('');
   const [updatePrices, setUpdatePrices] = useState(true);
   const [saving, setSaving] = useState(false);
+  // A half-typed company invoice is lost when the page is left: ask first.
+  const guard = useLeaveGuard(lines.length > 0);
+  const [confirmOdd, setConfirmOdd] = useState(false);
   const term = useDeferredValue(search);
 
   const { data: companies = [] } = useQuery({
@@ -185,9 +190,20 @@ export function PurchaseFormPage() {
           ? 'errors.badAmount'
           : null;
 
-  const save = async () => {
+  // A purchase cannot be edited after saving, so the two commonest slips are asked about first:
+  // an expiry that has already passed, and a selling price below the buying price.
+  const today = todayDhaka();
+  const names = (list: typeof computed) => list.map((c) => c.line.product.name).join(', ');
+  const expiredLines = computed.filter((c) => c.expiry !== null && c.expiry < today);
+  const lossLines = computed.filter((c) => c.mrp > 0 && c.mrp < c.cost);
+
+  const save = async (sure = false) => {
     if (saving) return;
     if (problem) return void toast.error(t(problem));
+    if (!sure && (expiredLines.length > 0 || lossLines.length > 0)) {
+      setConfirmOdd(true);
+      return;
+    }
     setSaving(true);
     try {
       const id = await createPurchase(ctx, {
@@ -210,6 +226,7 @@ export function PurchaseFormPage() {
       });
       await queryClient.invalidateQueries();
       toast.success(t('purchases.saved'));
+      guard.allow();
       navigate(`/purchases/${id}`);
     } catch (e) {
       console.error(e);
@@ -366,101 +383,105 @@ export function PurchaseFormPage() {
             )}
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-            <div
-              className={cn(
-                GRID,
-                'border-b border-line bg-raised px-4 py-2.5 text-sm font-medium text-muted',
-              )}
-            >
-              <div>{t('term.products')}</div>
-              <div>{t('term.batch')}</div>
-              <div>{t('term.expiry')}</div>
-              <div>{t('stock.qty')}</div>
-              <div>{t('term.freeQty')}</div>
-              <div className="text-right">{t('term.purchasePrice')}</div>
-              <div className="text-right">{t('term.mrp')}</div>
-              <div className="text-right">{t('term.total')}</div>
-              <div />
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {lines.length === 0 && (
-                <p className="px-6 py-12 text-center text-muted">{t('purchases.emptyLines')}</p>
-              )}
-              {computed.map(({ line, bad, total: lineTotal }) => {
-                const p = line.product;
-                const unit = unitLabel(
-                  p.units_per_pack > 1 && p.pack_unit ? p.pack_unit : p.base_unit,
-                );
-                const input = (field: keyof Line, isBad: boolean, extra = '') => ({
-                  value: line[field] as string,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                    update(line.key, { [field]: e.target.value }),
-                  className: cn(cell, extra, isBad && 'border-danger'),
-                });
-                return (
-                  <div
-                    key={line.key}
-                    className={cn(GRID, 'items-center border-b border-line px-4 py-2')}
-                  >
-                    <div className="min-w-0">
-                      <span className="font-medium">{p.name}</span>
-                      {p.strength && <span className="ml-2 text-muted">{p.strength}</span>}
-                      <span className="block text-sm text-muted">{unit}</span>
-                    </div>
-                    <input
-                      type="text"
-                      aria-label={t('stock.batchNo')}
-                      {...input('batchNo', false)}
-                    />
-                    <input
-                      type="text"
-                      aria-label={t('term.expiry')}
-                      placeholder={digits('08/2027')}
-                      {...input('expiry', bad.expiry)}
-                    />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label={t('stock.qty')}
-                      {...input('count', bad.count, 'text-right')}
-                    />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label={t('term.freeQty')}
-                      {...input('free', bad.free, 'text-right')}
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      aria-label={t('term.purchasePrice')}
-                      {...input('cost', bad.cost, 'text-right')}
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      aria-label={t('term.mrp')}
-                      {...input('mrp', bad.mrp, 'text-right')}
-                    />
-                    <MoneyText paisa={lineTotal} className="text-right font-semibold" />
-                    <button
-                      type="button"
-                      onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
-                      aria-label={t('pos.removeLine')}
-                      title={t('pos.removeLine')}
-                      className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-danger"
+          {/* On a 1366 px screen the columns are wider than the space: the heading and the rows
+              scroll sideways together, so the total and the delete button are never cut off. */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-xl border border-line bg-surface shadow-card">
+            <div className="flex min-h-0 min-w-[58rem] flex-1 flex-col">
+              <div
+                className={cn(
+                  GRID,
+                  'border-b border-line bg-raised px-4 py-2.5 text-sm font-medium text-muted',
+                )}
+              >
+                <div>{t('term.products')}</div>
+                <div>{t('term.batch')}</div>
+                <div>{t('term.expiry')}</div>
+                <div>{t('stock.qty')}</div>
+                <div>{t('term.freeQty')}</div>
+                <div className="text-right">{t('term.purchasePrice')}</div>
+                <div className="text-right">{t('term.mrp')}</div>
+                <div className="text-right">{t('term.total')}</div>
+                <div />
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {lines.length === 0 && (
+                  <p className="px-6 py-12 text-center text-muted">{t('purchases.emptyLines')}</p>
+                )}
+                {computed.map(({ line, bad, total: lineTotal }) => {
+                  const p = line.product;
+                  const unit = unitLabel(
+                    p.units_per_pack > 1 && p.pack_unit ? p.pack_unit : p.base_unit,
+                  );
+                  const input = (field: keyof Line, isBad: boolean, extra = '') => ({
+                    value: line[field] as string,
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                      update(line.key, { [field]: e.target.value }),
+                    className: cn(cell, extra, isBad && 'border-danger'),
+                  });
+                  return (
+                    <div
+                      key={line.key}
+                      className={cn(GRID, 'items-center border-b border-line px-4 py-2')}
                     >
-                      <Trash2 className="size-4" aria-hidden />
-                    </button>
-                  </div>
-                );
-              })}
+                      <div className="min-w-0">
+                        <span className="font-medium">{p.name}</span>
+                        {p.strength && <span className="ml-2 text-muted">{p.strength}</span>}
+                        <span className="block text-sm text-muted">{unit}</span>
+                      </div>
+                      <input
+                        type="text"
+                        aria-label={t('stock.batchNo')}
+                        {...input('batchNo', false)}
+                      />
+                      <input
+                        type="text"
+                        aria-label={t('term.expiry')}
+                        placeholder={digits('08/2027')}
+                        {...input('expiry', bad.expiry)}
+                      />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={t('stock.qty')}
+                        {...input('count', bad.count, 'text-right')}
+                      />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={t('term.freeQty')}
+                        {...input('free', bad.free, 'text-right')}
+                      />
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={t('term.purchasePrice')}
+                        {...input('cost', bad.cost, 'text-right')}
+                      />
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={t('term.mrp')}
+                        {...input('mrp', bad.mrp, 'text-right')}
+                      />
+                      <MoneyText paisa={lineTotal} className="text-right font-semibold" />
+                      <button
+                        type="button"
+                        onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
+                        aria-label={t('pos.removeLine')}
+                        title={t('pos.removeLine')}
+                        className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-danger"
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
 
-        <aside className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card">
+        <aside className="flex w-72 shrink-0 flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card">
           <div className={row}>
             <span className="text-muted">{t('term.subtotal')}</span>
             <MoneyText paisa={subtotal} />
@@ -521,6 +542,27 @@ export function PurchaseFormPage() {
           </Button>
         </aside>
       </div>
+      <ConfirmDialog
+        open={confirmOdd}
+        onOpenChange={setConfirmOdd}
+        title={t('purchases.checkTitle')}
+        description={
+          <>
+            {expiredLines.length > 0 && (
+              <span className="block">
+                {t('purchases.checkExpired', { names: names(expiredLines) })}
+              </span>
+            )}
+            {lossLines.length > 0 && (
+              <span className="block">{t('purchases.checkMrp', { names: names(lossLines) })}</span>
+            )}
+          </>
+        }
+        confirmLabel={t('purchases.saveAnyway')}
+        cancelLabel={t('purchases.goBack')}
+        onConfirm={() => void save(true)}
+      />
+      {guard.dialog}
     </div>
   );
 }

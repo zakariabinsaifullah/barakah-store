@@ -7,11 +7,12 @@
  */
 import type { Db, SqlValue } from '../client';
 import { toDhakaIso, type Ymd } from '@/domain/dates';
+import { derivedId } from '@/domain/ids';
 import { mulDiv } from '@/domain/money';
 import { normalisePhone } from '@/domain/phone';
 import { toEnglishDigits } from '@/domain/digits';
 import { likePattern } from '@/domain/search';
-import { type RepoCtx, SyncBatch } from './base';
+import { type RepoCtx, serial, SyncBatch } from './base';
 import { dayEnd, dayStart } from './cashRepo';
 import { RepoError } from './errors';
 import { ensureSearchKeys, soundLike, soundsLike } from './searchRepo';
@@ -210,7 +211,32 @@ function cleanPhone(phone: string | null | undefined): string | null {
   return normalisePhone(typed) ?? toEnglishDigits(typed);
 }
 
-export async function recordMfsTxn(ctx: RepoCtx, input: MfsTxnInput): Promise<string> {
+/** TrxIDs are compared and stored in capitals, without spaces around them. */
+function cleanTrx(trxId: string | null | undefined): string | null {
+  return trxId?.trim().toUpperCase() || null;
+}
+
+/**
+ * The same transaction must not be written twice (once by hand and once more from its SMS):
+ * the wallet would be wrong by the whole amount. A cancelled entry does not count.
+ */
+async function ensureNewTrx(db: Db, trxId: string | null): Promise<void> {
+  if (!trxId) return;
+  const rows = await db.query<{ id: string }>(
+    `SELECT t.id FROM mfs_transactions t
+     WHERE t.deleted = 0 AND t.trx_id = ? COLLATE NOCASE AND t.void_of IS NULL
+       AND NOT EXISTS (SELECT 1 FROM mfs_transactions r WHERE r.void_of = t.id AND r.deleted = 0)
+     LIMIT 1`,
+    [trxId],
+  );
+  if (rows[0]) throw new RepoError('mfsDuplicateTrx');
+}
+
+export function recordMfsTxn(ctx: RepoCtx, input: MfsTxnInput): Promise<string> {
+  return serial(() => recordMfsTxnNow(ctx, input));
+}
+
+async function recordMfsTxnNow(ctx: RepoCtx, input: MfsTxnInput): Promise<string> {
   const amount = input.amount;
   const charge = input.charge ?? 0;
   const fee = input.fee ?? 0;
@@ -244,6 +270,9 @@ export async function recordMfsTxn(ctx: RepoCtx, input: MfsTxnInput): Promise<st
     phone ??= rows[0].phone;
   }
 
+  const trxId = cleanTrx(input.trxId);
+  await ensureNewTrx(ctx.db, trxId);
+
   const effect = mfsEffect(input.type, amount, { charge, fee, due });
   if (account.balance + effect.wallet < 0 && !input.allowLowWallet) {
     throw new RepoError('mfsLowWallet');
@@ -263,7 +292,7 @@ export async function recordMfsTxn(ctx: RepoCtx, input: MfsTxnInput): Promise<st
     due_amount: due,
     customer_id: input.customerId ?? null,
     customer_phone: phone,
-    trx_id: input.trxId?.trim() || null,
+    trx_id: trxId,
     txn_at: at,
     note: input.note?.trim() || null,
   });
@@ -329,6 +358,9 @@ export async function recordAgentFloat(
     throw new RepoError('mfsLowWallet');
   }
 
+  const trxId = cleanTrx(input.trxId);
+  await ensureNewTrx(ctx.db, trxId);
+
   // + = the shop owes the distributor more.
   const owed = buy ? amount - cash : cash - amount;
   const at = toDhakaIso(ctx.now());
@@ -343,7 +375,7 @@ export async function recordAgentFloat(
     due_amount: owed,
     company_id: company.id,
     sr_id: input.srId || null,
-    trx_id: input.trxId?.trim() || null,
+    trx_id: trxId,
     txn_at: at,
     note,
   });
@@ -563,7 +595,11 @@ export async function getMfsDayCash(db: Db, day: Ymd): Promise<MfsDayCash> {
 // ───────── cancel ─────────
 
 /** Cancels a transaction with a reversal row; a customer's unpaid part comes off their due. */
-export async function voidMfsTxn(ctx: RepoCtx, id: string): Promise<void> {
+export function voidMfsTxn(ctx: RepoCtx, id: string): Promise<void> {
+  return serial(() => voidMfsTxnNow(ctx, id));
+}
+
+async function voidMfsTxnNow(ctx: RepoCtx, id: string): Promise<void> {
   const rows = await ctx.db.query<{
     id: string;
     account_id: string | null;
@@ -593,7 +629,9 @@ export async function voidMfsTxn(ctx: RepoCtx, id: string): Promise<void> {
 
   const at = toDhakaIso(ctx.now());
   const batch = new SyncBatch(ctx);
+  // Fixed ids: the same cancel done on two computers is ONE reversal after sync.
   batch.insert('mfs_transactions', {
+    id: derivedId(txn.id, 'void'),
     account_id: txn.account_id,
     txn_type: txn.txn_type,
     amount: txn.amount,
@@ -614,6 +652,7 @@ export async function voidMfsTxn(ctx: RepoCtx, id: string): Promise<void> {
   if (txn.company_id && txn.due_amount !== 0) {
     // An agent row: take its effect off the distributor's account again.
     batch.insert('supplier_ledger', {
+      id: derivedId(txn.id, 'void-supplier'),
       company_id: txn.company_id,
       entry_type: 'adjustment',
       amount: -txn.due_amount,
@@ -624,6 +663,7 @@ export async function voidMfsTxn(ctx: RepoCtx, id: string): Promise<void> {
   }
   if (txn.due_amount > 0 && txn.customer_id) {
     batch.insert('customer_ledger', {
+      id: derivedId(txn.id, 'void-customer'),
       customer_id: txn.customer_id,
       entry_type: 'adjustment',
       amount: -txn.due_amount,

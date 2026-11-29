@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -27,6 +27,7 @@ import { APP_NAME, APP_NAME_BN } from '@/config/app';
 import type { DisplaySettings } from '@/config/settings';
 import { dhakaDateOf } from '@/domain/dates';
 import { cn } from '@/lib/cn';
+import { isDialogOpen } from '@/lib/dom';
 import { currentSyncManager } from '@/sync/manager';
 import { useSync } from '@/sync/useSync';
 import { totalDue } from '@/db/repos/customersRepo';
@@ -406,6 +407,11 @@ export function Layout() {
   // F2 = new sale, F9 = receive a due, from anywhere in the app.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Not while a form window is open: the key would pull the page away from under it.
+      if ((e.key === 'F2' || e.key === 'F9') && (e.repeat || isDialogOpen())) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'F2') {
         e.preventDefault();
         navigate('/sales/new');
@@ -427,7 +433,10 @@ export function Layout() {
           <Topbar />
           <main className="min-h-0 flex-1 overflow-y-auto p-6">
             <BridgeRunner />
-            <Outlet />
+            {/* Some screens are loaded the first time they are opened. */}
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>

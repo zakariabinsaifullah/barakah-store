@@ -70,7 +70,15 @@ export function BridgeRunner() {
       void takeSms()
         .then(async (list) => {
           let added = 0;
-          for (const sms of list) if (await addInboxSms(ctx.db, sms)) added += 1;
+          // One by one: the messages have already left the queue, so a problem with one of
+          // them must not lose the others.
+          for (const sms of list) {
+            try {
+              if (await addInboxSms(ctx.db, sms)) added += 1;
+            } catch (e) {
+              console.error(e);
+            }
+          }
           if (added > 0) await queryClient.invalidateQueries({ queryKey: ['bridge', 'inbox'] });
         })
         .catch(() => undefined);

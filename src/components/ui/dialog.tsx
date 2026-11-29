@@ -22,6 +22,8 @@ export function FormDialog({ open, onOpenChange, title, description, wide, child
         <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay" />
         <Dialog.Content
           aria-describedby={description ? undefined : undefined}
+          // A stray click on the dark area must not throw away a half-filled form.
+          onPointerDownOutside={(e) => e.preventDefault()}
           className={cn(
             'fixed top-1/2 left-1/2 z-50 flex max-h-[92vh] w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-line bg-surface shadow-xl',
             wide ? 'max-w-3xl' : 'max-w-xl',

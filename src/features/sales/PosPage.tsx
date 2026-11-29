@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useApp } from '@/app/appContext';
 import { useSettings } from '@/app/settingsContext';
+import { useLeaveGuard } from '@/app/useLeaveGuard';
 import { useSaleSettings } from '@/app/useShopData';
 import { autoBackup } from '@/backup/backup';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -30,8 +31,9 @@ import { computeTotals, parseDiscount, priceSplits } from '@/domain/cart';
 import { daysBetween, formatMonthYear, todayDhaka } from '@/domain/dates';
 import { parseIntLoose, withDigits } from '@/domain/digits';
 import { isExpired, planLine } from '@/domain/fefo';
-import { paisaToInput, toPaisa } from '@/domain/money';
+import { formatTaka, mulDiv, paisaToInput, toPaisa } from '@/domain/money';
 import { cn } from '@/lib/cn';
+import { isDialogOpen } from '@/lib/dom';
 import { errorKey } from '@/lib/form';
 import { currentSyncManager } from '@/sync/manager';
 import { ExpiryBadge } from '../products/ExpiryBadge';
@@ -59,6 +61,11 @@ interface Held {
   lines: CartLine[];
   customer: CustomerListRow | null;
   discount: string;
+  paid: string | null;
+  paidAtTotal: number | null;
+  method: PaymentMethod;
+  promiseDate: string;
+  note: string;
 }
 
 const METHODS: PaymentMethod[] = ['cash', 'bkash', 'nagad', 'rocket'];
@@ -94,6 +101,9 @@ export function PosPage() {
   const [discount, setDiscount] = useState('');
   /** null = "paid" follows the total. */
   const [paid, setPaid] = useState<string | null>(null);
+  /** The memo total at the moment "paid" was typed; null while paid follows the total. */
+  const [paidAtTotal, setPaidAtTotal] = useState<number | null>(null);
+  const [confirmPaid, setConfirmPaid] = useState<null | { print: boolean }>(null);
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [promiseDate, setPromiseDate] = useState('');
   const [note, setNote] = useState('');
@@ -106,6 +116,9 @@ export function PosPage() {
   const [confirmOversell, setConfirmOversell] = useState<null | { print: boolean }>(null);
   const [saving, setSaving] = useState(false);
   const [printId, setPrintId] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  // A cart or parked carts are lost when the page is left: ask first.
+  const guard = useLeaveGuard(lines.length > 0 || holds.length > 0);
 
   const term = useDeferredValue(search);
   const { data: results = [] } = useQuery({
@@ -177,6 +190,9 @@ export function PosPage() {
   const paidPaisa = paid === null ? totals.total : toPaisa(paid || '0');
   const due = paidPaisa === null ? 0 : Math.max(0, totals.total - paidPaisa);
   const change = paidPaisa === null ? 0 : Math.max(0, paidPaisa - totals.total);
+  // "Paid" was typed for a different total (an item was added or changed afterwards). The
+  // difference would quietly become a due, so the cashier is asked to look again.
+  const paidStale = paid !== null && paidAtTotal !== null && paidAtTotal !== totals.total;
   const anyBad = computed.some((c) => c.bad);
   const oversold = computed.filter((c) => (c.plan?.shortfall ?? 0) > 0);
   const overLimit =
@@ -195,6 +211,30 @@ export function PosPage() {
     setSearch('');
     setActive(0);
     focusQty(key);
+  };
+
+  /** A database problem while building the cart is shown, never swallowed. */
+  const report = (e: unknown) => {
+    console.error(e);
+    toast.error(t(errorKey(e)));
+  };
+
+  /**
+   * Enter in the search box. The list on screen can be a moment behind what was typed (a fast
+   * typist, or a barcode scanner that sends the code and Enter at once), so unless the list
+   * is for exactly this text the search is run again and its first result is taken.
+   */
+  const pickFromSearch = async () => {
+    const text = search;
+    if (!text.trim() || (term === text && list[active])) {
+      if (list[active]) await addProduct(list[active]);
+      return;
+    }
+    const rows = await queryClient.fetchQuery({
+      queryKey: ['pos-search', text],
+      queryFn: () => searchProducts(ctx.db, text),
+    });
+    if (rows[0]) await addProduct(rows[0]);
   };
 
   const addProduct = async (product: ProductListRow) => {
@@ -237,6 +277,7 @@ export function PosPage() {
     setCustomer(null);
     setDiscount('');
     setPaid(null);
+    setPaidAtTotal(null);
     setMethod('cash');
     setPromiseDate('');
     setNote('');
@@ -251,7 +292,10 @@ export function PosPage() {
       toast.error(t('pos.holdFull', { count: digits(String(MAX_HOLDS)) }));
       return;
     }
-    setHolds((h) => [...h, { id: Date.now(), lines, customer, discount }]);
+    setHolds((h) => [
+      ...h,
+      { id: Date.now(), lines, customer, discount, paid, paidAtTotal, method, promiseDate, note },
+    ]);
     reset();
   };
   const resume = async (held: Held) => {
@@ -266,6 +310,11 @@ export function PosPage() {
     setLines(fresh);
     setCustomer(held.customer);
     setDiscount(held.discount);
+    setPaid(held.paid);
+    setPaidAtTotal(held.paidAtTotal);
+    setMethod(held.method);
+    setPromiseDate(held.promiseDate);
+    setNote(held.note);
     setHolds((h) => h.filter((x) => x.id !== held.id));
     focusSearch();
   };
@@ -299,8 +348,11 @@ export function PosPage() {
       setLines(copied);
       if (detail.sale.customer_id) setCustomer(await getCustomer(ctx.db, detail.sale.customer_id));
       navigate('/sales/new', { replace: true, state: null });
-    })();
-  }, [copyFrom, ctx.db, navigate]);
+    })().catch((e: unknown) => {
+      console.error(e);
+      toast.error(t(errorKey(e)));
+    });
+  }, [copyFrom, ctx.db, navigate, t]);
 
   // ───────── save ─────────
   const problem =
@@ -316,10 +368,14 @@ export function PosPage() {
               ? 'errors.walkInNoDue'
               : null;
 
-  const save = async (print: boolean, allowOversell = false) => {
+  const save = async (print: boolean, allowOversell = false, paidChecked = false) => {
     if (saving) return;
     if (problem) {
       toast.error(t(problem));
+      return;
+    }
+    if (paidStale && !paidChecked) {
+      setConfirmPaid({ print });
       return;
     }
     if (oversold.length > 0 && !allowOversell) {
@@ -346,7 +402,8 @@ export function PosPage() {
     setSaving(true);
     try {
       const result = await createSale(ctx, deviceCode, input, today);
-      await queryClient.invalidateQueries();
+      // The lists refresh in the background: the cashier does not wait for them.
+      void queryClient.invalidateQueries();
       toast.success(t('pos.saved', { invoice: digits(result.invoiceNo) }));
       if (print) setPrintId(result.id);
       // Upload this sale a few seconds from now (if cloud sync is on).
@@ -373,6 +430,9 @@ export function PosPage() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
+        // Never while a form window is open (Ctrl+S there is meant for that form, not for the
+        // cart behind it), and not again and again while the keys are held down.
+        if (e.repeat || isDialogOpen()) return;
         void saveRef.current(false);
       } else if (e.key === 'F3') {
         e.preventDefault();
@@ -409,10 +469,10 @@ export function PosPage() {
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 setActive((i) => Math.max(i - 1, 0));
-              } else if (e.key === 'Enter' && list[active]) {
+              } else if (e.key === 'Enter' && (list[active] || search.trim())) {
                 e.preventDefault();
                 setBrowse(false);
-                void addProduct(list[active]);
+                void pickFromSearch().catch(report);
               } else if (e.key === 'Escape') {
                 setBrowse(false);
                 setSearch('');
@@ -464,7 +524,7 @@ export function PosPage() {
                     onMouseEnter={() => setActive(i)}
                     onClick={() => {
                       setBrowse(false);
-                      void addProduct(p);
+                      void addProduct(p).catch(report);
                     }}
                     className={cn(
                       'flex w-full items-center gap-4 px-4 py-2 text-left',
@@ -541,7 +601,11 @@ export function PosPage() {
                 <p className="mt-2 text-sm text-muted">{t('term.alternatives')}</p>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {outOfStock.alternatives.map((a) => (
-                    <Button key={a.id} variant="outline" onClick={() => void addProduct(a)}>
+                    <Button
+                      key={a.id}
+                      variant="outline"
+                      onClick={() => void addProduct(a).catch(report)}
+                    >
                       {a.name}
                       <span className="text-muted">{a.company_name}</span>
                       <MoneyText paisa={a.mrp_per_pack} />
@@ -655,9 +719,10 @@ export function PosPage() {
                           paisa={
                             line.unit === 'pack'
                               ? (plan?.splits[0]?.batch.mrp_per_pack ?? p.mrp_per_pack)
-                              : Math.round(
-                                  (plan?.splits[0]?.batch.mrp_per_pack ?? p.mrp_per_pack) /
-                                    p.units_per_pack,
+                              : mulDiv(
+                                  plan?.splits[0]?.batch.mrp_per_pack ?? p.mrp_per_pack,
+                                  1,
+                                  p.units_per_pack,
                                 )
                           }
                         />{' '}
@@ -729,7 +794,7 @@ export function PosPage() {
             <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2">
               <span className="text-sm text-muted">{t('pos.held')}</span>
               {holds.map((h, i) => (
-                <Button key={h.id} variant="outline" onClick={() => void resume(h)}>
+                <Button key={h.id} variant="outline" onClick={() => void resume(h).catch(report)}>
                   {digits(String(i + 1))}. {h.customer?.name ?? t('term.walkIn')} (
                   {digits(String(h.lines.length))})
                 </Button>
@@ -787,7 +852,10 @@ export function PosPage() {
               type="text"
               inputMode="decimal"
               value={paid ?? paisaToInput(totals.total, settings.digits)}
-              onChange={(e) => setPaid(e.target.value)}
+              onChange={(e) => {
+                setPaid(e.target.value);
+                setPaidAtTotal(totals.total);
+              }}
               onFocus={(e) => e.target.select()}
               className={cn(
                 inputClass,
@@ -796,6 +864,21 @@ export function PosPage() {
               )}
             />
           </div>
+          {paidStale && (
+            <p role="alert" className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+              {t('pos.paidStale')}{' '}
+              <button
+                type="button"
+                className="font-medium underline"
+                onClick={() => {
+                  setPaid(null);
+                  setPaidAtTotal(null);
+                }}
+              >
+                {t('pos.paidFollowTotal')}
+              </button>
+            </p>
+          )}
           {change > 0 && (
             <div className={row}>
               <span className="text-muted">{t('pos.change')}</span>
@@ -885,7 +968,11 @@ export function PosPage() {
             <PauseCircle className="size-5" aria-hidden />
             {t('term.hold')}
           </Button>
-          <Button variant="outline" onClick={reset} disabled={lines.length === 0}>
+          <Button
+            variant="outline"
+            onClick={() => setConfirmClear(true)}
+            disabled={lines.length === 0}
+          >
             {t('pos.clear')}
           </Button>
         </div>
@@ -905,6 +992,35 @@ export function PosPage() {
           void save(print, true);
         }}
       />
+      <ConfirmDialog
+        open={!!confirmPaid}
+        onOpenChange={(open) => !open && setConfirmPaid(null)}
+        title={t('pos.paidCheckTitle')}
+        description={t('pos.paidCheckBody', {
+          total: formatTaka(totals.total, settings.digits),
+          paid: formatTaka(paidPaisa ?? 0, settings.digits),
+          due: formatTaka(due, settings.digits),
+        })}
+        confirmLabel={t('purchases.saveAnyway')}
+        cancelLabel={t('purchases.goBack')}
+        onConfirm={() => {
+          const print = confirmPaid?.print ?? false;
+          setConfirmPaid(null);
+          // The amounts have been looked at for this total: do not ask again.
+          setPaidAtTotal(totals.total);
+          void save(print, false, true);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmClear}
+        onOpenChange={setConfirmClear}
+        title={t('pos.clearTitle')}
+        description={t('pos.clearBody')}
+        confirmLabel={t('pos.clear')}
+        danger
+        onConfirm={reset}
+      />
+      {guard.dialog}
       {printId && <MemoPrint saleId={printId} onDone={() => setPrintId(null)} />}
     </div>
   );

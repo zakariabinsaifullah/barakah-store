@@ -155,6 +155,10 @@ describe('sms reading and dial codes', () => {
       trxId: '71ABCDEF',
       balance: 1_200_050,
     });
+    // "Recharge" contains "charge": that is the amount, not a fee.
+    expect(
+      parseSms('', 'Recharge Tk 50 to 01712345678 successful. Your balance is Tk 4,950.00'),
+    ).toMatchObject({ kind: 'recharge', amount: 5000, fee: null, balance: 495_000 });
     expect(parseSms('', 'রিচার্জ সফল হয়েছে। ০১৭১১১১১১১১ নম্বরে ৳ ৫০')).toMatchObject({
       kind: 'recharge',
       amount: 5000,

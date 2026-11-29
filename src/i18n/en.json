@@ -4,7 +4,10 @@
     "loading": "Starting…",
     "startError": "The app could not start",
     "startErrorHelp": "Close the app and open it again. If it keeps happening, show the text below.",
-    "defaultDeviceName": "Shop PC"
+    "defaultDeviceName": "Shop PC",
+    "screenError": "This screen could not be shown",
+    "screenErrorHelp": "Your records are safe. Press the button to open the app again. If it keeps happening, tell the person who looks after the app what is written below.",
+    "reload": "Open the app again"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -39,7 +42,10 @@
     "rechargeNew": "New recharge",
     "rechargeList": "Recharges",
     "rechargeBalance": "Balance and buying load",
-    "mfsInbox": "SMS inbox"
+    "mfsInbox": "SMS inbox",
+    "costs": "Shop costs",
+    "costsMonthly": "Monthly costs",
+    "costsFixed": "Fixed costs"
   },
   "topbar": {
     "syncOff": "Sync is off",
@@ -262,7 +268,11 @@
     "deleteHasBalance": "The wallet holds a balance: bring it to zero first",
     "rechargeLowBalance": "The account does not have this much load",
     "rechargeWrongCompany": "This account and this company are not the same operator",
-    "badDialTemplate": "The code needs both {number} and {amount}, for example *123*{number}*{amount}*{pin}#"
+    "badDialTemplate": "The code needs both {number} and {amount}, for example *123*{number}*{amount}*{pin}#",
+    "mfsDuplicateTrx": "A transaction with this TrxID is already recorded.",
+    "rechargeWholeTaka": "A recharge must be in whole taka (no paisa).",
+    "badDate": "The date is not right",
+    "costLinked": "This is the payment of a monthly cost. Remove it from Shop costs → Monthly costs."
   },
   "companyKind": {
     "pharma": "Medicine company",
@@ -486,7 +496,13 @@
     "oversellConfirm": "Sell anyway",
     "shortcuts": "Ctrl+S save · F3 product search · F4 customer",
     "browse": "Show the product list",
-    "browseMore": "There are more products: type a name to find them"
+    "browseMore": "There are more products: type a name to find them",
+    "clearTitle": "Empty the cart?",
+    "clearBody": "All the items in this cart will be removed.",
+    "paidStale": "The total changed after \"paid\" was typed.",
+    "paidFollowTotal": "Make paid equal to the total",
+    "paidCheckTitle": "Check the paid amount",
+    "paidCheckBody": "The total changed after \"paid\" was typed. Total {{total}}, paid {{paid}}, so {{due}} will be saved as due. Is that right?"
   },
   "sales": {
     "rangeToday": "Today",
@@ -523,7 +539,8 @@
     "returnedValue": "Returned",
     "netTotal": "Total after returns",
     "settleDue": "Due on this memo",
-    "settleOver": "Overcharged (to give back)"
+    "settleOver": "Overcharged (to give back)",
+    "capped": "the list shows the newest {{count}} only"
   },
   "ledger": {
     "amount": "Amount",
@@ -556,7 +573,8 @@
   "memo": {
     "drugLicense": "Drug licence",
     "previousDue": "Previous due",
-    "totalDue": "Total due"
+    "totalDue": "Total due",
+    "roundOff": "Rounding"
   },
   "shop": {
     "title": "Shop details",
@@ -634,7 +652,8 @@
     "enter": "Enter your PIN",
     "unlock": "Unlock",
     "forgot": "Forgot the PIN?",
-    "forgotHelp": "A PIN cannot be recovered. Uninstall the app, rename the data folder below to keep it aside, install again, then use \"Restore from backup\" at the end of setup to bring back your last backup."
+    "forgotHelp": "A PIN cannot be recovered. Uninstall the app, rename the data folder below to keep it aside, install again, then use \"Restore from backup\" at the end of setup to bring back your last backup.",
+    "wait": "Please wait a little before trying again."
   },
   "setup": {
     "stepLook": "Language & font",
@@ -682,7 +701,8 @@
       "clock": "Wrong computer clock",
       "sync": "Not synced",
       "mfsLow": "Wallet balance is low",
-      "rechargeLow": "Flexiload balance is low"
+      "rechargeLow": "Flexiload balance is low",
+      "stockNegative": "Stock below zero (count it again)"
     },
     "summary": {
       "expired": "{{count}} expired",
@@ -699,7 +719,8 @@
       "clock": "the computer clock is wrong",
       "sync": "no sync for 24 hours",
       "mfsLow": "{{count}} wallets are low on balance",
-      "rechargeLow": "{{count}} operators are low on load"
+      "rechargeLow": "{{count}} operators are low on load",
+      "stockNegative": "{{count}} products have stock below zero"
     },
     "hideToday": "Hide for today",
     "seeList": "See the list",
@@ -753,7 +774,12 @@
     "totalBought": "Total bought",
     "count": "Memos",
     "paidThen": "Paid at purchase",
-    "dueThen": "Due at purchase"
+    "dueThen": "Due at purchase",
+    "checkTitle": "Please look once more",
+    "checkExpired": "Expiry date has already passed: {{names}}.",
+    "checkMrp": "Selling price is lower than the buying price: {{names}}.",
+    "saveAnyway": "It is right, save",
+    "goBack": "Go back and check"
   },
   "payable": {
     "pay": "Pay company",
@@ -842,7 +868,12 @@
     "fromMfs": "Brought from mobile banking cash",
     "toMfs": "Given to mobile banking cash",
     "rechargeIn": "From Flexiload recharges",
-    "rechargeOut": "Paid for load"
+    "rechargeOut": "Paid for load",
+    "saveDifference": "Write the difference into the book",
+    "saveDifferenceShort": "{{amount}} is missing from the drawer. It will be written as an expense named \"Cash short\", and the book will then match the drawer.",
+    "saveDifferenceOver": "There is {{amount}} extra in the drawer. It will be written as income named \"Cash over\", and the book will then match the drawer.",
+    "shortCategory": "Cash short",
+    "overCategory": "Cash over"
   },
   "reports": {
     "sales": "Sales",
@@ -900,7 +931,8 @@
     "commissionGot": "Commission received",
     "recharge": "Flexiload",
     "rechargeRegister": "Flexiload register",
-    "byOperator": "By operator"
+    "byOperator": "By operator",
+    "cashOther": "Mobile banking & recharge"
   },
   "license": {
     "help": "Keep the expiry of the drug licence, trade licence and so on. The dashboard reminds you before each one runs out.",
@@ -942,7 +974,7 @@
     }
   },
   "count": {
-    "help": "Type what you counted, in the smallest unit. Leave the ones that are right empty.",
+    "help": "Type what you counted: whole strips or boxes in the first box, loose pieces in the second. Leave the ones that are right empty.",
     "allRacks": "All racks",
     "counted": "Counted",
     "save": "Save {{count}} differences",
@@ -1004,7 +1036,8 @@
       "notSignedIn": "Sign in first",
       "badConfig": "The config is not right — copy the whole block from Firebase again",
       "failed": "Sync failed — try again in a little while",
-      "quota": "Today's free limit is nearly used up — sync continues tomorrow"
+      "quota": "Today's free limit is nearly used up — sync continues tomorrow",
+      "otherShop": "This cloud already holds the records of another computer. To make this a second computer of that shop, reset the app and choose \"Join an existing shop\" in the setup."
     }
   },
   "join": {
@@ -1019,7 +1052,8 @@
     "fullStart": "Start the download",
     "restoring": "Restoring the backup…",
     "downloading": "Fetching records from the internet…",
-    "downloaded": "{{count}} received, finishing…"
+    "downloaded": "{{count}} received, finishing…",
+    "notEmpty": "This computer already has sales of its own, so \"Download everything\" cannot be used here. Use a backup file from the first computer, or reset the app first."
   },
   "returns": {
     "title": "Goods returned to companies",
@@ -1202,7 +1236,11 @@
     "flowTitle": "Cash in / Cash out",
     "flowIn": "Total cash in (with send money)",
     "flowOut": "Total cash out",
-    "flowCount": "{{count}} entries"
+    "flowCount": "{{count}} entries",
+    "sureTitle": "Please look once more",
+    "bigAmount": "The amount is very large: {{amount}}. Was a phone number typed here by mistake?",
+    "drawerShort": "After this the mobile-banking cash will be below zero: the drawer does not have this much.",
+    "sureYes": "It is right, save"
   },
   "mfsCash": {
     "bring": "Bring from shop cash",
@@ -1444,5 +1482,48 @@
     "lastWrong": "It does not match: ask the customer for the number again",
     "fix": "Something is wrong, go back",
     "confirm": "Correct, save"
+  },
+  "leave": {
+    "title": "Leave this screen?",
+    "body": "What you have typed here has not been saved. If you leave, it will be lost.",
+    "leave": "Leave, discard it",
+    "stay": "Stay here"
+  },
+  "costs": {
+    "monthlyHelp": "Rent, electricity bill, internet bill and other bills that come every month.",
+    "fixedHelp": "Money put into the shop once: security deposit, decoration, wiring. Kept as a record only; it is not counted in the cash book or in profit.",
+    "add": "Add a cost",
+    "name": "Cost",
+    "paidOn": "Paid on",
+    "paidHow": "Paid from",
+    "howCash": "Shop cash",
+    "howOther": "Outside the shop cash",
+    "fromCash": "Paid from the shop's cash drawer",
+    "fromCashHelp": "It will also be written in the cash book as an expense for that day.",
+    "notFromCashHelp": "Paid from home or the bank: the cash book is not touched, but it still counts as an expense in the profit report.",
+    "monthTotal": "Total this month",
+    "fixedTotal": "Total put in",
+    "byMonth": "Month by month",
+    "noHistory": "Nothing yet.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "thisMonth": "This month",
+    "unpaidTitle": "Not entered yet this month",
+    "emptyMonth": "No cost entered for this month",
+    "emptyHelp": "Press \"Add a cost\" to enter the rent, the electricity bill or any other bill.",
+    "emptyFixed": "No fixed cost entered yet",
+    "removeTitle": "Remove this cost?",
+    "removeBody": "This cost will be removed from the list.",
+    "removeBodyCash": "This cost will be removed, and its expense will be removed from the cash book too.",
+    "seed": {
+      "rent": "Shop rent",
+      "electricity": "Electricity bill",
+      "internet": "Internet bill",
+      "deposit": "Security deposit",
+      "decoration": "Decoration",
+      "wiring": "Electrical work",
+      "furniture": "Furniture",
+      "other": "Other"
+    }
   }
 }

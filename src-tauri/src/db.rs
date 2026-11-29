@@ -24,6 +24,8 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (8, include_str!("../migrations/0008_mfs_providers.sql")),
     (9, include_str!("../migrations/0009_recharge.sql")),
     (10, include_str!("../migrations/0010_phone_bridge.sql")),
+    (11, include_str!("../migrations/0011_indexes.sql")),
+    (12, include_str!("../migrations/0012_shop_costs.sql")),
 ];
 
 pub struct DbState {
@@ -59,6 +61,20 @@ pub fn run_migrations(conn: &mut Connection) -> AppResult<()> {
         "CREATE TABLE IF NOT EXISTS schema_migrations \
          (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);",
     )?;
+    // A database last used by a NEWER version of the app has tables and columns this version
+    // does not understand. Running on it would quietly mishandle them, so refuse to open.
+    let newest_known = MIGRATIONS.last().map(|m| m.0).unwrap_or(0);
+    let newest_here: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |r| r.get(0),
+    )?;
+    if newest_here > newest_known {
+        return Err(AppError::new(
+            "newer_database",
+            "this data was last used by a newer version of the app; install the latest version",
+        ));
+    }
     for (version, sql) in MIGRATIONS {
         let done: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?1)",

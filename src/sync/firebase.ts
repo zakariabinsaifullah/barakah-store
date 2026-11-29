@@ -40,7 +40,8 @@ import { docKey, type OutgoingDoc, type PushResult, type Remote, type RemoteDoc 
 /** `code` maps to the i18n key `sync.error.<code>`. */
 export class SyncError extends Error {
   constructor(
-    readonly code: 'wrongLogin' | 'offline' | 'rules' | 'notSignedIn' | 'badConfig' | 'failed',
+    readonly code:
+      'wrongLogin' | 'offline' | 'rules' | 'notSignedIn' | 'badConfig' | 'otherShop' | 'failed',
   ) {
     super(code);
     this.name = 'SyncError';
@@ -65,6 +66,16 @@ export function toSyncError(e: unknown): SyncError {
 const isDenied = (e: unknown) =>
   !!e && typeof e === 'object' && 'code' in e && e.code === 'permission-denied';
 
+/** Firestore never fails a write while offline, it just waits. Nobody should wait for ever. */
+const WRITE_TIMEOUT_MS = 25_000;
+function orOffline<T>(work: Promise<T>): Promise<T> {
+  let timer = 0;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new SyncError('offline')), WRITE_TIMEOUT_MS);
+  });
+  return Promise.race([work, timeout]).finally(() => window.clearTimeout(timer));
+}
+
 export class FirebaseLink {
   private app: FirebaseApp | null = null;
   private auth: Auth | null = null;
@@ -75,7 +86,9 @@ export class FirebaseLink {
   async connect(config: FirebaseConfig): Promise<void> {
     await this.disconnect();
     try {
-      this.app = initializeApp(config, `barakah-${Date.now()}`);
+      // The name must be the same on every start: Firebase keeps the saved sign-in under it,
+      // so a changing name would sign the shop out each time the app is opened.
+      this.app = initializeApp(config, `barakah-${config.projectId}`);
       this.auth = getAuth(this.app);
       this.store = initializeFirestore(this.app, { localCache: memoryLocalCache() });
     } catch (e) {
@@ -144,21 +157,33 @@ export class FirebaseLink {
         try {
           const batch = writeBatch(store);
           for (const d of docs) batch.set(doc(records, docKey(d.t, d.id)), body(d));
-          await batch.commit();
+          await orOffline(batch.commit());
         } catch (e) {
           if (!isDenied(e)) throw toSyncError(e);
           // The rules refuse a doc whose stamp is not newer than the cloud's. One refusal fails
           // the whole batch, so send them one at a time and note which ones were refused.
           for (const d of docs) {
             try {
-              await setDoc(doc(records, docKey(d.t, d.id)), body(d));
+              await orOffline(setDoc(doc(records, docKey(d.t, d.id)), body(d)));
             } catch (one) {
               if (!isDenied(one)) throw toSyncError(one);
               rejected.push(docKey(d.t, d.id));
             }
           }
           // Everything refused usually means the rules are not published, not a real conflict.
-          if (rejected.length === docs.length && docs.length > 1) throw new SyncError('rules');
+          // Unless the cloud already holds these very rows: then an earlier send did arrive
+          // (the app was closed before it could note that) and there is nothing left to do.
+          if (rejected.length === docs.length && docs.length > 1) {
+            const first = docs[0] as OutgoingDoc;
+            let alreadyThere = false;
+            try {
+              const snap = await getDocFromServer(doc(records, docKey(first.t, first.id)));
+              alreadyThere = snap.exists() && String(snap.get('hlc')) >= first.hlc;
+            } catch {
+              // Cannot tell; treat it as a rules problem below.
+            }
+            if (!alreadyThere) throw new SyncError('rules');
+          }
         }
         let serverTime: number | null = null;
         const written = docs.find((d) => !rejected.includes(docKey(d.t, d.id)));
@@ -199,8 +224,8 @@ export class FirebaseLink {
                 sts: v.sts.toMillis(),
               });
             }
-            if (docs.length > 0) await onPage(docs);
             total += snap.size;
+            if (docs.length > 0 && (await onPage(docs)) === false) break;
             if (snap.size < pageSize) break;
             last = snap.docs[snap.docs.length - 1];
           }
@@ -208,6 +233,18 @@ export class FirebaseLink {
           throw toSyncError(e);
         }
         return total;
+      },
+
+      serverTime: async () => {
+        if (!this.store || !this.user) throw new SyncError('notSignedIn');
+        try {
+          const shop = doc(this.store, 'shops', this.user.uid);
+          await orOffline(setDoc(shop, { clock: serverTimestamp() }, { merge: true }));
+          const at: unknown = (await getDocFromServer(shop)).get('clock');
+          return at instanceof Timestamp ? at.toMillis() : null;
+        } catch (e) {
+          throw toSyncError(e);
+        }
       },
     };
   }

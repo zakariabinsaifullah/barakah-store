@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DateText, MoneyText } from '@/components/values';
 import { type Column, VirtualTable } from '@/components/VirtualTable';
-import { listSales, type SaleListRow } from '@/db/repos/salesRepo';
+import { listSales, SALE_LIST_LIMIT, type SaleListRow, salesSummary } from '@/db/repos/salesRepo';
 import { addDays, dhakaDateOf, todayDhaka } from '@/domain/dates';
 import { withDigits } from '@/domain/digits';
 import { cn } from '@/lib/cn';
@@ -48,8 +48,12 @@ export function SalesListPage() {
     queryFn: () => listSales(ctx.db, { from, search: term }),
     placeholderData: keepPreviousData,
   });
-  const done = rows.filter((s) => s.status === 'completed');
-  const sum = (pick: (s: SaleListRow) => number) => done.reduce((n, s) => n + pick(s), 0);
+  // Totals come from the database, not from the rows on screen (the list shows the newest 1000).
+  const { data: summary = { count: 0, total: 0, due: 0 } } = useQuery({
+    queryKey: ['sales', 'summary', range, term, today],
+    queryFn: () => salesSummary(ctx.db, { from, search: term }),
+    placeholderData: keepPreviousData,
+  });
   const digits = (s: string) => withDigits(s, settings.digits);
   const dash = <span className="text-subtle">—</span>;
 
@@ -138,10 +142,11 @@ export function SalesListPage() {
           autoFocus
         />
         <span className="text-muted">
-          {t('sales.count', { count: digits(String(done.length)) })} · {t('term.total')}{' '}
-          <MoneyText paisa={sum((s) => s.total)} className="font-semibold text-ink" /> ·{' '}
-          {t('term.due')}{' '}
-          <MoneyText paisa={sum((s) => s.due)} className="font-semibold text-danger" />
+          {t('sales.count', { count: digits(String(summary.count)) })} · {t('term.total')}{' '}
+          <MoneyText paisa={summary.total} className="font-semibold text-ink" /> · {t('term.due')}{' '}
+          <MoneyText paisa={summary.due} className="font-semibold text-danger" />
+          {rows.length >= SALE_LIST_LIMIT &&
+            ` · ${t('sales.capped', { count: digits(String(SALE_LIST_LIMIT)) })}`}
         </span>
         <div role="group" className="ml-auto flex flex-wrap justify-end gap-2">
           {RANGES.map(([value, label]) => (

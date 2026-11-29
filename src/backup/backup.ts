@@ -120,6 +120,27 @@ export async function backupNow(app: AppInfo, opts: { dir?: string } = {}): Prom
   }
 }
 
+/** Is the file of the last recorded backup really in the folder? */
+async function lastBackupExists(
+  app: AppInfo,
+  state: { dir: string | null; lastAt: string | null },
+): Promise<boolean> {
+  if (!state.dir || !state.lastAt) return false;
+  const at = state.lastAt;
+  const stamp = `${at.slice(0, 10)}_${at.slice(11, 13)}${at.slice(14, 16)}`;
+  try {
+    const files = await invoke<{ name: string }[]>('backup_list', {
+      dir: state.dir,
+      deviceCode: app.deviceCode,
+    });
+    return files.some((f) => f.name.includes(stamp));
+  } catch (e) {
+    // Cannot look (folder unplugged?): do not start a backup that would fail anyway.
+    console.error(e);
+    return true;
+  }
+}
+
 /**
  * Automatic backups: first launch of the day, every 100 sales, and when the app closes.
  * Does nothing when no folder is set or nothing has changed since the last backup.
@@ -132,9 +153,14 @@ export async function autoBackup(
   const raw = await getAllSettings(db);
   const state = parseBackupState(raw);
   if (!state.dir) return false;
-  if ((await getChangeMark(db)) === (raw.backup_mark ?? '') && state.lastAt) return false;
-  if (trigger === 'start' && state.lastAt && dhakaDateOf(state.lastAt) >= todayDhaka())
-    return false;
+  // "Backed up" is noted just before the file is written. If the app was closed half-way
+  // (a slow disk at closing time), the note is there but the file is not: check at start.
+  const missing = trigger === 'start' && !!state.lastAt && !(await lastBackupExists(app, state));
+  if (!missing) {
+    if ((await getChangeMark(db)) === (raw.backup_mark ?? '') && state.lastAt) return false;
+    if (trigger === 'start' && state.lastAt && dhakaDateOf(state.lastAt) >= todayDhaka())
+      return false;
+  }
   if (trigger === 'sale') {
     const since = (await countSales(db)) - Number(raw.backup_sales_count ?? 0);
     if (since < SALES_PER_BACKUP) return false;

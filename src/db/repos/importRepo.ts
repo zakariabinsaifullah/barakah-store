@@ -1,3 +1,4 @@
+import { normalisePhone } from '@/domain/phone';
 /** CSV import of products (with opening stock) and customers (with opening due). */
 import type { CompanyRow, ProductRow } from '@/db/schema';
 import type { ParsedCustomer, ParsedProduct } from '@/domain/importRows';
@@ -134,10 +135,32 @@ export async function importProducts(
   return { created, duplicates, companiesCreated };
 }
 
+/**
+ * Adds the customers of an import file. A customer already in the shop (same name, phone and
+ * village) is skipped, so importing the same file twice — or again after it stopped half-way —
+ * never doubles the customers and their opening dues. Returns how many were added.
+ */
 export async function importCustomers(ctx: RepoCtx, rows: ParsedCustomer[]): Promise<number> {
+  const key = (name: string, phone: string | null, village: string | null) =>
+    [
+      name.trim().toLowerCase(),
+      phone ? (normalisePhone(phone) ?? phone.trim()) : '',
+      (village ?? '').trim().toLowerCase(),
+    ].join('|');
+  const existing = await ctx.db.query<{
+    name: string;
+    phone: string | null;
+    village: string | null;
+  }>('SELECT name, phone, village FROM customers WHERE deleted = 0');
+  const seen = new Set(existing.map((c) => key(c.name, c.phone, c.village)));
+  let created = 0;
   for (let start = 0; start < rows.length; start += CHUNK) {
     const batch = new SyncBatch(ctx);
     for (const row of rows.slice(start, start + CHUNK)) {
+      const k = key(row.name, row.phone, row.village);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      created += 1;
       createCustomerInto(
         batch,
         ctx,
@@ -156,5 +179,5 @@ export async function importCustomers(ctx: RepoCtx, rows: ParsedCustomer[]): Pro
     }
     await batch.commit();
   }
-  return rows.length;
+  return created;
 }

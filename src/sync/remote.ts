@@ -28,13 +28,18 @@ export interface Remote {
   push(docs: OutgoingDoc[]): Promise<PushResult>;
   /**
    * Reads every doc written after `afterMs`, oldest first, a page at a time.
-   * Returns how many docs were read.
+   * `onPage` may return false to stop early. Returns how many docs were read.
    */
   pull(
     afterMs: number,
     pageSize: number,
-    onPage: (docs: RemoteDoc[]) => Promise<void>,
+    onPage: (docs: RemoteDoc[]) => Promise<boolean | void>,
   ): Promise<number>;
+  /**
+   * The server's clock right now (costs one write and one read), or null when it cannot be
+   * read. Lets a computer whose clock was wrong find out that it has been fixed.
+   */
+  serverTime?(): Promise<number | null>;
 }
 
 export const docKey = (table: string, id: string) => `${table}__${id}`;

@@ -39,6 +39,8 @@ export interface MfsPrefill {
   type: 'cash_in' | 'cash_out' | 'send_money' | null;
   phone: string | null;
   amount: number | null;
+  /** The fee the message states (send money), in paisa. */
+  fee: number | null;
   trxId: string | null;
 }
 
@@ -126,6 +128,7 @@ export function InboxPage() {
               type: usable ? (p.kind as MfsPrefill['type']) : null,
               phone: p.phone,
               amount: p.amount,
+              fee: p.kind === 'send_money' ? p.fee : null,
               trxId: p.trxId,
             };
             return (
@@ -172,7 +175,11 @@ export function InboxPage() {
                   {p.phone && (
                     <span className="tabular-nums">{withDigits(p.phone, settings.digits)}</span>
                   )}
-                  {p.trxId && <span className="text-muted">TrxID {p.trxId}</span>}
+                  {p.trxId && (
+                    <span className="text-muted">
+                      {t('mfs.trxId')} {p.trxId}
+                    </span>
+                  )}
                   {p.balance !== null && (
                     <span className="text-muted">
                       {t('bridge.balanceSays')} <MoneyText paisa={p.balance} />
@@ -186,10 +193,15 @@ export function InboxPage() {
                       <Button variant="outline" onClick={() => mark(row, 'done')}>
                         {t('bridge.alreadyDone')}
                       </Button>
-                      <Button onClick={() => navigate('/mfs/new', { state: { prefill } })}>
-                        {t('bridge.record')}
-                        <ArrowRight className="size-4.5" aria-hidden />
-                      </Button>
+                      {/* Only a cash in, cash out or send money can be written from here. A
+                          commission or recharge message would open as a "cash in" and move
+                          the wallet the wrong way. */}
+                      {usable && (
+                        <Button onClick={() => navigate('/mfs/new', { state: { prefill } })}>
+                          {t('bridge.record')}
+                          <ArrowRight className="size-4.5" aria-hidden />
+                        </Button>
+                      )}
                     </span>
                   )}
                 </div>

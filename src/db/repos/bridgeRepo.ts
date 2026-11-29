@@ -46,9 +46,9 @@ export async function addInboxSms(
   sms: { sender?: string | null; body: string },
   now: Date = new Date(),
 ): Promise<boolean> {
-  const body = sms.body.trim();
+  const body = typeof sms.body === 'string' ? sms.body.trim() : '';
   if (!body) return false;
-  const sender = sms.sender?.trim() ?? '';
+  const sender = typeof sms.sender === 'string' ? sms.sender.trim() : '';
   const before = await db.query<{ n: number }>(
     'SELECT COUNT(*) AS n FROM bridge_inbox WHERE sender = ? AND body = ?',
     [sender, body],

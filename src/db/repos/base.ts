@@ -19,6 +19,18 @@ export interface RepoCtx {
 
 export type RowData = Record<string, SqlValue>;
 
+let queue: Promise<unknown> = Promise.resolve();
+/**
+ * Runs one business action at a time. Anything that reads the current state and then writes
+ * (a sale, a void, a return, a payment) goes through here, so a double click or two quick
+ * saves can never both act on the same "before" picture. Do not nest calls.
+ */
+export function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const SYNC_COLUMNS = ['id', 'created_at', 'updated_at', 'hlc', 'device_id', 'deleted'];
 const SYNCED_WRITE = new RegExp(

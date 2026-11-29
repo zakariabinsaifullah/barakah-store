@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Pill,
+  Receipt,
   Settings,
   Smartphone,
   SmartphoneCharging,
@@ -100,6 +101,15 @@ export const NAV_ITEMS: NavItem[] = [
       { path: '/cash/shop', labelKey: 'nav.cashShop' },
       { path: '/cash/mfs', labelKey: 'nav.cashMfs' },
       { path: '/cash/total', labelKey: 'nav.cashTotal' },
+    ],
+  },
+  {
+    path: '/costs',
+    labelKey: 'nav.costs',
+    icon: Receipt,
+    children: [
+      { path: '/costs/monthly', labelKey: 'nav.costsMonthly' },
+      { path: '/costs/fixed', labelKey: 'nav.costsFixed' },
     ],
   },
   { path: '/reports', labelKey: 'nav.reports', icon: BarChart3 },

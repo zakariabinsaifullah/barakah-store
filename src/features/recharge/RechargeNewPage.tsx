@@ -174,8 +174,10 @@ export function RechargeNewPage() {
                 placeholder="01XXXXXXXXX"
                 value={phone}
                 onChange={(e) => {
+                  // A hand-picked account (a number moved to another operator) is kept while
+                  // a digit is corrected; it only resets when the operator prefix changes.
+                  if (operatorOfNumber(e.target.value) !== operatorOfNumber(phone)) setPicked('');
                   setPhone(e.target.value);
-                  setPicked('');
                 }}
                 onKeyDown={(e) => {
                   // Enter on a complete number moves on to the amount.

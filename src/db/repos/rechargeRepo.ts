@@ -7,11 +7,12 @@
  */
 import type { Db, SqlValue } from '../client';
 import { toDhakaIso, type Ymd } from '@/domain/dates';
+import { derivedId } from '@/domain/ids';
 import { mulDiv } from '@/domain/money';
 import { normalisePhone } from '@/domain/phone';
 import { likePattern } from '@/domain/search';
 import { isValidDialTemplate } from '@/domain/smsParse';
-import { type RepoCtx, SyncBatch } from './base';
+import { type RepoCtx, serial, SyncBatch } from './base';
 import { dayEnd, dayStart } from './cashRepo';
 import { RepoError } from './errors';
 import { ensureSearchKeys, soundLike, soundsLike } from './searchRepo';
@@ -194,6 +195,8 @@ export async function recordRecharge(ctx: RepoCtx, input: RechargeInput): Promis
   const { amount } = input;
   const due = input.due ?? 0;
   if (!Number.isInteger(amount) || amount <= 0) throw new RepoError('badAmount');
+  // Operators only take whole taka: ৳10.50 would be saved as typed but dialled as ৳11.
+  if (amount % 100 !== 0) throw new RepoError('rechargeWholeTaka');
   if (!Number.isInteger(due) || due < 0 || due > amount) throw new RepoError('badAmount');
   const phone = normalisePhone(input.phone);
   if (!phone) throw new RepoError('badPhone');
@@ -343,7 +346,11 @@ export async function setRechargeBalance(
 // ───────── cancel ─────────
 
 /** Cancels an entry with a reversal row; the customer's due or the distributor's account follows. */
-export async function voidRechargeTxn(ctx: RepoCtx, id: string): Promise<void> {
+export function voidRechargeTxn(ctx: RepoCtx, id: string): Promise<void> {
+  return serial(() => voidRechargeTxnNow(ctx, id));
+}
+
+async function voidRechargeTxnNow(ctx: RepoCtx, id: string): Promise<void> {
   const rows = await ctx.db.query<{
     id: string;
     account_id: string;
@@ -371,7 +378,9 @@ export async function voidRechargeTxn(ctx: RepoCtx, id: string): Promise<void> {
 
   const at = toDhakaIso(ctx.now());
   const batch = new SyncBatch(ctx);
+  // Fixed ids: the same cancel done on two computers is ONE reversal after sync.
   batch.insert('recharge_transactions', {
+    id: derivedId(txn.id, 'void'),
     account_id: txn.account_id,
     txn_type: txn.txn_type,
     amount: txn.amount,
@@ -389,6 +398,7 @@ export async function voidRechargeTxn(ctx: RepoCtx, id: string): Promise<void> {
   });
   if (txn.due_amount > 0 && txn.txn_type === 'recharge' && txn.customer_id) {
     batch.insert('customer_ledger', {
+      id: derivedId(txn.id, 'void-customer'),
       customer_id: txn.customer_id,
       entry_type: 'adjustment',
       amount: -txn.due_amount,
@@ -399,6 +409,7 @@ export async function voidRechargeTxn(ctx: RepoCtx, id: string): Promise<void> {
   }
   if (txn.due_amount > 0 && txn.txn_type === 'buy' && txn.company_id) {
     batch.insert('supplier_ledger', {
+      id: derivedId(txn.id, 'void-supplier'),
       company_id: txn.company_id,
       entry_type: 'adjustment',
       amount: -txn.due_amount,

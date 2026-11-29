@@ -55,7 +55,9 @@ if (next !== pkg.version) {
 }
 run('git', 'tag', '-a', tag, '-m', `Barakah Store ${next}`);
 if (push) {
-  run('git', 'push', 'origin', 'HEAD', tag);
+  // --atomic: the tag is pushed only if the branch is too, so a release is never built from a
+  // commit that did not reach the main branch.
+  run('git', 'push', '--atomic', 'origin', 'HEAD', tag);
   console.log(`\n✔ ${tag} pushed. Watch the build with:  gh run watch`);
 } else {
   console.log(`\n✔ ${tag} created locally. Push with:  git push origin HEAD ${tag}`);

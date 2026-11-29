@@ -68,7 +68,37 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db_path = data_dir.join(paths::DB_FILE_NAME);
-            let conn = db::open(&db_path)?;
+            let conn = match db::open(&db_path) {
+                Ok(conn) => conn,
+                Err(e) => {
+                    // The window is hidden until the database is open, so without this the
+                    // app would simply never appear and the owner would not know why.
+                    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                    let handle = app.handle().clone();
+                    let text = format!(
+                        "দোকানের হিসাবের ফাইল খোলা যায়নি।\n\
+                         The shop's data file could not be opened.\n\n\
+                         {}\n\n\
+                         ফোল্ডার / Folder:\n{}\n\n\
+                         এই ফোল্ডারের কিছু মুছবেন না। অ্যাপের সর্বশেষ সংস্করণ ইনস্টল করুন; \
+                         না হলে সাহায্য নিন (ব্যাকআপ ফাইল থেকে হিসাব ফেরত আনা যায়)।\n\
+                         Do not delete anything in this folder. Install the latest version \
+                         of the app, or ask for help (the records can be restored from a backup).",
+                        e.message,
+                        data_dir.display()
+                    );
+                    std::thread::spawn(move || {
+                        handle
+                            .dialog()
+                            .message(text)
+                            .title("Barakah Store")
+                            .kind(MessageDialogKind::Error)
+                            .blocking_show();
+                        handle.exit(1);
+                    });
+                    return Ok(());
+                }
+            };
             app.manage(bridge::BridgeState::default());
             app.manage(db::DbState {
                 conn: Mutex::new(Some(conn)),

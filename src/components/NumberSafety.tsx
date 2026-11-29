@@ -49,8 +49,9 @@ export function useSpeaker() {
 export function BigNumber({ phone, className }: { phone: string; className?: string }) {
   const { t } = useTranslation();
   const { settings } = useSettings();
-  const digits = toEnglishDigits(phone).replace(/\D/g, '');
   const valid = !!normalisePhone(phone);
+  // Shown the way it will be saved: "+880 1712…" is displayed as 01712…, not as 880 1712….
+  const digits = normalisePhone(phone) ?? toEnglishDigits(phone).replace(/\D/g, '');
   const padded = (digits + '···········').slice(0, Math.max(11, digits.length));
   return (
     <div
@@ -116,10 +117,15 @@ function CheckBody({
   const box = useRef<HTMLInputElement>(null);
   const ok = useRef<HTMLButtonElement>(null);
 
-  const { data: info } = useQuery({
+  // Always asked afresh: an answer remembered from a minute ago would not know about the
+  // same amount sent to the same number since then.
+  const { data: fresh, isFetching } = useQuery({
     queryKey: ['number-check', service, phone, amount],
     queryFn: () => numberInfo(ctx.db, { phone, amount, service }),
+    gcTime: 0,
+    staleTime: 0,
   });
+  const info = isFetching ? undefined : fresh;
   const { data: voiceOn = true } = useQuery({
     queryKey: ['speak-numbers'],
     queryFn: () => getSpeakNumbers(ctx.db),
