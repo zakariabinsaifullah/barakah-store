@@ -1019,6 +1019,28 @@ A product list on the phone, selling from the phone, automatic adding without co
 
 ---
 
+## 22. Ideas for later — noted 2026-11-30 (do not build until the owner asks)
+
+Gaps found by looking at how a rural Bangladeshi medicine + variety shop runs. None of these exists yet (checked in the code on 2026-11-30). The owner will choose which to build and when; each needs its own PLAN section before work starts. Recommended first: 22.1–22.4.
+
+**Most valuable**
+- **22.1 Monthly-medicine customers (refill reminders).** Regular diabetes / blood-pressure / heart patients buy the same medicines each month. Remember "this customer takes these medicines every N days"; the dashboard lists who is due this week; one click refills the last order into the POS cart (still confirmed by the cashier, §21).
+- **22.2 Dose on the memo / packet ("১+০+১, খাওয়ার পরে").** A quick dose picker on a sale line (morning–noon–night, before/after food, days), printed on the memo or a small sticker. Saves hand-writing on every packet and avoids mistakes for older customers.
+- **22.3 Services as items.** Injection push, blood-pressure check, sugar test, saline, dressing: sold on the memo with a price but no stock, and counted in sales and profit.
+- **22.4 Limited login for a shop helper.** A second PIN that can only sell and take due payments: no profit figures, company dues, void, delete or price changes. (Was out of scope for v1 in §16.)
+
+**Local customs**
+- **22.5 হালখাতা.** Around পহেলা বৈশাখ: print invitation cards for every customer with a due, a "হালখাতা day" collection report, an option to settle old small amounts.
+- **22.6 Wholesale price (পাইকারি দাম).** A second price per product for cartons sold to small shops and hawkers, chosen per sale or per customer.
+- **22.7 SMS reminders from the shop's own SIM.** For customers on feature phones (no WhatsApp): the Android helper sends the due reminder as an ordinary SMS from its own SIM, no gateway and no cost. Needs the SEND_SMS permission, which the helper deliberately does not have (§20.2), so it is the owner's decision.
+- **22.8 হাওলাত খাতা.** Money lent to or borrowed from neighbours and relatives who are neither customers nor companies, kept apart from the cash book.
+
+**Compliance (medicine)**
+- **22.9 Prescription register.** For products marked "প্রেসক্রিপশন লাগবে" (antibiotics etc.): patient, doctor and date on the sale, and a printable register for a DGDA inspection.
+- **22.10 Starting list of Bangladeshi medicines.** A bundled offline list of common brands with generic, strength, form and company, to pick from instead of typing each product at setup. (Out of scope for v1 in §16.)
+
+---
+
 ## Appendix A — Glossary (bn / en). Use exactly these labels.
 
 | key | বাংলা (UI) | English |
