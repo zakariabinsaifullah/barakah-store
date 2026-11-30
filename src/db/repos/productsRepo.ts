@@ -23,6 +23,8 @@ export interface ProductInput {
   units_per_pack: number;
   mrp_per_pack: number;
   purchase_price_per_pack: number | null;
+  /** Paisa for one base unit sold loose. Empty = the pack price divided by its units. */
+  loose_price?: number | null;
   reorder_level: number;
   track_expiry: boolean;
   allow_loose_sale: boolean;
@@ -174,6 +176,28 @@ export async function getProduct(db: Db, id: string): Promise<ProductListRow | n
   return rows[0] ?? null;
 }
 
+/**
+ * The one active product with exactly this barcode, or null when there is none or more than
+ * one (then the ordinary search list is shown and a person chooses).
+ */
+export async function findByBarcode(db: Db, code: string): Promise<ProductListRow | null> {
+  const text = code.trim();
+  if (!text) return null;
+  const rows = await db.query<ProductListRow>(
+    `${SELECT_SQL} AND p.is_active = 1 AND p.barcode = ? LIMIT 2`,
+    [text],
+  );
+  return rows.length === 1 ? (rows[0] as ProductListRow) : null;
+}
+
+/** Several products at once, in no particular order. */
+export async function getProductsByIds(db: Db, ids: readonly string[]): Promise<ProductListRow[]> {
+  if (ids.length === 0) return [];
+  return db.query<ProductListRow>(`${SELECT_SQL} AND p.id IN (${ids.map(() => '?').join(', ')})`, [
+    ...ids,
+  ]);
+}
+
 /** Same name + strength + form + company already exists? Returns that product. */
 export async function findDuplicateProduct(
   db: Db,
@@ -212,6 +236,10 @@ function productColumns(input: ProductInput) {
   const medicine = input.kind === 'medicine';
   const text = (v: string | null) => v?.trim() || null;
   const hasPack = input.units_per_pack > 1 && !!text(input.pack_unit);
+  const loose = input.loose_price ?? null;
+  if (loose !== null && (!Number.isSafeInteger(loose) || loose < 0)) {
+    throw new RepoError('badAmount');
+  }
   return {
     kind: input.kind,
     name,
@@ -227,6 +255,8 @@ function productColumns(input: ProductInput) {
     units_per_pack: hasPack ? input.units_per_pack : 1,
     mrp_per_pack: input.mrp_per_pack,
     purchase_price_per_pack: input.purchase_price_per_pack,
+    // Only means something when single pieces of a pack can be sold.
+    loose_price: hasPack && input.allow_loose_sale && loose ? loose : null,
     reorder_level: Math.max(0, input.reorder_level),
     track_expiry: input.track_expiry ? 1 : 0,
     allow_loose_sale: input.allow_loose_sale ? 1 : 0,

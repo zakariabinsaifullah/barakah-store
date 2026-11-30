@@ -25,6 +25,23 @@ class Prefs(context: Context) {
         get() = store.getStringSet(KEY_EXTRA, emptySet())?.toSet() ?: emptySet()
         set(value) = store.edit().putStringSet(KEY_EXTRA, value).apply()
 
+    /** When GitHub was last asked for a newer version (ms since 1970); 0 = never. */
+    var updateCheckedAt: Long
+        get() = store.getLong(KEY_UPDATE_AT, 0)
+        set(value) = store.edit().putLong(KEY_UPDATE_AT, value).apply()
+
+    /** The newer version found at the last check, so the notice shows without asking again. */
+    var savedUpdate: AppUpdate?
+        get() {
+            val version = store.getString(KEY_UPDATE_VERSION, null) ?: return null
+            val url = store.getString(KEY_UPDATE_URL, null) ?: return null
+            return AppUpdate(version, url)
+        }
+        set(value) = store.edit()
+            .putString(KEY_UPDATE_VERSION, value?.version)
+            .putString(KEY_UPDATE_URL, value?.url)
+            .apply()
+
     val sentCount: Long get() = store.getLong(KEY_SENT, 0)
     val lastSentAt: Long get() = store.getLong(KEY_LAST_SENT, 0)
 
@@ -54,6 +71,9 @@ class Prefs(context: Context) {
 
     private companion object {
         const val KEY_URL = "pairing_url"
+        const val KEY_UPDATE_AT = "update_checked_at"
+        const val KEY_UPDATE_VERSION = "update_version"
+        const val KEY_UPDATE_URL = "update_url"
         const val KEY_LAST_OK = "last_ok_at"
         const val KEY_OFF = "senders_off"
         const val KEY_EXTRA = "senders_extra"

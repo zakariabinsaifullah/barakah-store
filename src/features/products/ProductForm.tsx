@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,14 @@ import { withDigits } from '@/domain/digits';
 import { paisaToInput } from '@/domain/money';
 import { validate } from '@/lib/form';
 import { money, optionalMoney, optionalText, requiredText, wholeNumber } from '@/lib/validators';
-import { BASE_UNITS, DOSAGE_FORMS, PACK_UNITS, useUnitLabel } from './units';
+import {
+  BASE_UNITS,
+  DOSAGE_FORMS,
+  knownUnitsPerPack,
+  MEASURED_UNITS,
+  PACK_UNITS,
+  useUnitLabel,
+} from './units';
 
 const schema = z.object({
   name: requiredText,
@@ -31,6 +39,7 @@ const schema = z.object({
   units_per_pack: wholeNumber({ min: 1, empty: 1 }),
   mrp_per_pack: money,
   purchase_price_per_pack: optionalMoney,
+  loose_price: optionalMoney,
   reorder_level: wholeNumber({ empty: 0 }),
   track_expiry: z.boolean(),
   allow_loose_sale: z.boolean(),
@@ -75,6 +84,7 @@ function Form({ kind, product, onOpenChange, onSaved }: Omit<Props, 'open'>) {
     register,
     handleSubmit,
     setError,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<FormValues>({
@@ -93,6 +103,7 @@ function Form({ kind, product, onOpenChange, onSaved }: Omit<Props, 'open'>) {
       units_per_pack: num(product?.units_per_pack ?? (medicine ? 10 : 1)),
       mrp_per_pack: taka(product?.mrp_per_pack),
       purchase_price_per_pack: taka(product?.purchase_price_per_pack),
+      loose_price: taka(product?.loose_price),
       reorder_level: product?.reorder_level ? num(product.reorder_level) : '',
       track_expiry: product ? !!product.track_expiry : medicine,
       allow_loose_sale: product ? !!product.allow_loose_sale : true,
@@ -103,6 +114,16 @@ function Form({ kind, product, onOpenChange, onSaved }: Omit<Props, 'open'>) {
     },
   });
   const hasPack = !!watch('pack_unit');
+  // Sold by weight or volume (gm, ml): there is no "price of one gram" to ask for.
+  const measured = MEASURED_UNITS.includes(watch('base_unit'));
+  // 1000 gm to the kg, 12 to the dozen: filled in when the units say so.
+  const baseUnit = watch('base_unit');
+  const packUnit = watch('pack_unit');
+  useEffect(() => {
+    const known = knownUnitsPerPack(baseUnit, packUnit ?? '');
+    if (known) setValue('units_per_pack', num(known));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseUnit, packUnit]);
   const baseLabel = unitLabel(watch('base_unit'));
   const priceUnit = hasPack ? unitLabel(watch('pack_unit')) : baseLabel;
 
@@ -195,7 +216,11 @@ function Form({ kind, product, onOpenChange, onSaved }: Omit<Props, 'open'>) {
             </option>
           ))}
         </SelectField>
-        <SelectField label={t('products.packUnit')} {...register('pack_unit')}>
+        <SelectField
+          label={t('products.packUnit')}
+          hint={measured ? t('products.measuredHint') : undefined}
+          {...register('pack_unit')}
+        >
           <option value="">{t('products.noPack')}</option>
           {PACK_UNITS.map((u) => (
             <option key={u} value={u}>
@@ -224,6 +249,16 @@ function Form({ kind, product, onOpenChange, onSaved }: Omit<Props, 'open'>) {
           error={errors.purchase_price_per_pack?.message}
           {...register('purchase_price_per_pack')}
         />
+        {/* A packet can have its own price for a single piece (12 for ৳100, one for ৳10). */}
+        {hasPack && !measured && watch('allow_loose_sale') && (
+          <TextField
+            label={t('products.loosePricePer', { unit: baseLabel })}
+            inputMode="decimal"
+            hint={t('products.loosePriceHint', { pack: priceUnit })}
+            error={errors.loose_price?.message}
+            {...register('loose_price')}
+          />
+        )}
         <TextField
           label={t('products.reorderLevel', { unit: baseLabel })}
           inputMode="numeric"
@@ -237,7 +272,15 @@ function Form({ kind, product, onOpenChange, onSaved }: Omit<Props, 'open'>) {
           placeholder={t('products.rackHint')}
           {...register('rack')}
         />
-        <TextField label={t('products.barcode')} {...register('barcode')} />
+        {/* A scanner types the code and then presses Enter: here that must not save the form. */}
+        <TextField
+          label={t('products.barcode')}
+          hint={t('products.barcodeHint')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+          {...register('barcode')}
+        />
         <TextField label={t('common.note')} {...register('note')} />
 
         <CheckField label={t('products.trackExpiry')} {...register('track_expiry')} />

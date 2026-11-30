@@ -121,6 +121,12 @@ export function ProductDetailPage({ kind }: { kind: ProductKind }) {
     ],
     [t('term.expiry'), <ExpiryBadge key="e" date={product.nearest_expiry} today={today} />],
     [t('term.mrp'), <MoneyText key="m" paisa={product.mrp_per_pack} />],
+    ...(product.loose_price
+      ? ([[t('products.loosePrice'), <MoneyText key="lp" paisa={product.loose_price} />]] as [
+          string,
+          ReactNode,
+        ][])
+      : []),
     [
       t('term.purchasePrice'),
       product.purchase_price_per_pack != null ? (

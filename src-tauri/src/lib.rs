@@ -126,6 +126,7 @@ pub fn run() {
             bridge::bridge_stop,
             bridge::bridge_push,
             bridge::bridge_take_sms,
+            bridge::bridge_take_pos,
             bridge::bridge_status,
             print_page,
             read_text_file,

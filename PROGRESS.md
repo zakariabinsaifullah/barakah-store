@@ -496,3 +496,46 @@ Not built: editing a saved cost (remove it and add it again); a "fixed costs" li
 - Needs no Wi-Fi and no pairing: the phone only looks at the screen. A code containing anything a dialler does not understand is ignored (the number is still shown).
 - Tested: 1 Vitest test (the QR text), 3 Android unit tests (reading the QR, plain numbers, refusing everything else); typecheck, lint, 118 Vitest tests, build; Android lint, debug and release APK. The ডায়াল screen with its scan button was seen on the emulator.
 - Not checked: the QR on the PC screen in the running app, and a real scan with a phone camera (the emulator has no usable camera).
+
+## Single-piece price for products sold by the pack (2026-11-30, owner's request)
+- [x] Migration 0014: `products.loose_price` (paisa for one base unit; empty = pack price ÷ pieces, as before).
+- [x] Product form (medicine and variety): when a pack is set and single pieces may be sold, a field "এক পিস-এর দাম (ঐচ্ছিক)". Shown on the product page as "খুচরা দাম".
+- [x] Selling: whole packs are charged at the pack price and only the pieces left over at the piece price (14 pieces of a packet of 12 = one packet + 2 pieces). The POS shows the piece price when the line is in pieces. The same rule is applied again when the sale is saved.
+- Tested: 1 Vitest test (1, 3, 12 and 14 pieces of a packet of 12 at ৳100 / ৳10 a piece); typecheck, lint, 119 Vitest tests, build, Rust tests.
+- Not checked: the field and a sale in the running app.
+- Not built: a piece price per batch (it is one price per product), and the piece price in CSV import.
+
+## Saving was slow (2026-11-30, found by the owner)
+- [x] Every save refreshed all queries and waited for them, including the top bar's "is there an app update?" check, which asks GitHub and can take up to 20 seconds on a slow or missing connection. So a form stayed open long after its data was saved. Saves now refresh only the shop's own data (`src/app/refresh.ts`); the update check keeps its own six-hour timer. The same fix applies to the purchase form, the POS and the refresh after a sync.
+- Checks: typecheck, lint, 119 Vitest tests. Not checked: timing in the running app.
+
+## Goods sold by weight or volume (2026-11-30, owner's request: lentils from a 50 kg sack)
+- [x] Units: small units কেজি and লিটার added; packs কেজি, লিটার, বস্তা and ডজন added. Choosing গ্রাম + কেজি (or মি.লি. + লিটার) fills in 1000 by itself; ডজন fills in 12.
+- [x] POS: the quantity box takes a part of a pack ("1.5" kg, "০.২৫" kg, "0.5" strip) when single units may be sold; it must come out as whole small units. Tab still switches to the small unit (type 250 for 250 gm).
+- [x] Product form: for goods kept in গ্রাম or মি.লি. the "price of one piece" field is hidden (the price is per kg / litre), and a hint explains the set-up.
+- Tested: 1 Vitest test (lentils at ৳140 a kg: 50 gm, 200 gm, 1 kg, 1.5 kg; what `parseQty` accepts and refuses); typecheck, lint, 120 Vitest tests, build.
+- Not checked: the form and a sale in the running app.
+- Not built: selling by money ("৳20 worth"), a part of a kg in the purchase form (whole kg only), a third unit level (gram → kg → sack) for one product.
+
+## Faster selling (PLAN §21), started 2026-11-30
+- [x] Plan written as PLAN §21.
+- [x] 21.1 Quick buttons: a row under the POS search box with up to ten products, the most-sold of the last 30 days first; `Alt+1` … `Alt+9`, `Alt+0` or a click adds the product. A pencil button opens "কুইক বোতাম সাজান": pin, unpin, take off, add by search. Choices are kept per computer (`pos_quick_pinned`, `pos_quick_hidden`).
+- [x] 21.2 Sell by money: the unit button of a cart line cycles pack → small unit → "৳ টাকায়" (Tab does the same). Goods kept in গ্রাম or মি.লি. are rounded up to the next gram/ml and charged exactly the money typed; counted goods get as many whole pieces as the money buys, at their own price. The line shows "= ১৪৩ গ্রাম". The repository works the weight out again from the money when saving (`SaleLineInput.amount`).
+- [x] 21.3, PC part: a scanned code that is exactly one active product's barcode is added straight away, ahead of the ordinary search; in the product form Enter in the barcode box no longer saves the form (scanners send Enter).
+- [x] 21.5 Phone → POS channel: `POST /b/<code>/api/pos` (`kind` barcode or voice, `text`, `alts`), kept in a short queue (newest 20) and collected by the open sale screen every 0.7 s (`bridge_take_pos`); anything older than 15 seconds is ignored. Nothing is acted on while a form window is open.
+- [x] 21.3, phone part: helper app 0.2.0 has a new "বিক্রি" tab with "বারকোড স্ক্যান করুন" (one product after another until the owner goes back). On the PC a code that is exactly one product's barcode is added with a "ফোন থেকে: …" message; an unknown code goes into the search box with a message.
+- [x] 21.4 Voice, trial: "চেপে ধরে বলুন" on the same tab uses Android's speech recognition in Bangla (bn-BD) while the button is held and sends what was heard (up to four ways of hearing it). The PC takes out numbers, units and filler words (`domain/voice.ts`), uses the first hearing that finds a product, and puts it in the search box; the cashier picks with Enter.
+- New phone permission: microphone (asked the first time the button is held).
+- Tested: 1 Vitest test (the words kept for the search), the Rust bridge test (queued, trimmed, wrong kinds refused), 11 Android unit tests, Android lint with no errors, debug and signed release APK 0.2.0. In the emulator: the new tab is drawn correctly, holding the button shows "শুনছি…", releasing with no sound shows "কিছু শোনা যায়নি". The running PC app answered 200 to a barcode and a voice post and 400 to an unknown kind.
+- Not checked: real speech (the emulator has no microphone): whether the owner's phone understands Bangla product names, and whether it needs internet; a real barcode through the phone camera; what the sale screen does on arrival (seen only in code, not on screen).
+- Tested: 2 Vitest tests (৳20 of lentils = 143 gm for exactly ৳20; pieces for money; the repository refusing money for counted goods; quick-button order with pins and removals; barcode found only when one product has it). Typecheck, lint, 122 Vitest tests, build.
+- Not checked: any of it in the running app: the button row, Alt+digit on Windows, the ৳ mode on a real line, a real barcode scanner.
+
+## Helper app: update notice (2026-11-30, owner's request; helper 0.3.0)
+- [x] The helper asks GitHub Releases for a newer `barakah-helper-<version>-release.apk`: by itself at most once a day when the app is opened, and from Settings → "অ্যাপ আপডেট". A newer version shows as a card at the top of Home with "আপডেট করুন", which downloads the file (with a percentage) and hands it to Android's installer through a FileProvider. Drafts, pre-releases, debug builds and download addresses outside github.com are ignored.
+- [x] The app's privacy text, PLAN §20.2 and the Bangla guide now say that this is the one use of the internet and that nothing about the shop is sent.
+- New permission: "install unknown apps" (asked by Android the first time an update is installed).
+- The two signing secrets are on GitHub and release v0.5.0 already carries `barakah-helper-0.1.0-release.apk`, so each desktop release attaches the helper APK by itself.
+- Tested: 3 Android unit tests (version comparison, picking the newest APK from a release list, refusing a foreign address); the parser against the real release list from GitHub (throwaway test, removed); 14 Android unit tests in all, lint with no errors, signed release APK 0.3.0. In the emulator, with a copy built as version 0.0.9: the notice "নতুন সংস্করণ ০.১.০ আছে" appeared from the real GitHub check, "আপডেট করুন" downloaded the file in a few seconds and Android's installer opened, asking to allow installs from this app.
+- Not checked: the install itself finishing (the emulator copy was signed with the test key, so it could not be replaced by the release file); whether Play Protect blocks an update on the owner's phone.
+- Version numbers: the helper has its own (0.3.0 now). 0.2.0 was installed by the owner by hand and has no update check, so 0.3.0 must also be installed by hand once; notices work from then on.

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useApp } from '@/app/appContext';
+import { refreshShopData } from '@/app/refresh';
 import { useSettings } from '@/app/settingsContext';
 import { useLeaveGuard } from '@/app/useLeaveGuard';
 import { PageHeader } from '@/components/PageHeader';
@@ -224,7 +225,7 @@ export function PurchaseFormPage() {
         note,
         updatePrices,
       });
-      await queryClient.invalidateQueries();
+      await refreshShopData(queryClient);
       toast.success(t('purchases.saved'));
       guard.allow();
       navigate(`/purchases/${id}`);

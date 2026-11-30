@@ -86,6 +86,8 @@ export interface ProductRow extends SyncCols {
   units_per_pack: number;
   mrp_per_pack: number;
   purchase_price_per_pack: number | null;
+  /** Paisa for ONE base unit sold loose; null = pack price ÷ units per pack. */
+  loose_price: number | null;
   reorder_level: number;
   track_expiry: 0 | 1;
   allow_loose_sale: 0 | 1;

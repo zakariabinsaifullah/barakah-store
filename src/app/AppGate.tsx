@@ -1,3 +1,4 @@
+import { refreshShopData } from './refresh';
 import { useQueryClient } from '@tanstack/react-query';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useCallback, useEffect, useState } from 'react';
@@ -28,7 +29,7 @@ export function AppGate({
   const queryClient = useQueryClient();
   const [ready, setReady] = useState(onboarded);
   // Created before the first screen so the top bar can show its state straight away.
-  const [sync] = useState(() => getSyncManager(app, () => void queryClient.invalidateQueries()));
+  const [sync] = useState(() => getSyncManager(app, () => void refreshShopData(queryClient)));
   const { data: pin } = usePinState(initialPin);
   const [locked, setLocked] = useState(!!initialPin);
 

@@ -949,7 +949,7 @@ A small Android app that does the two things the phone page in the browser canno
 4. **Status screen.** Connected or not, the PC's address, last message sent, how many are waiting to be sent, a "send a test" button, and "scan again".
 
 ### 20.2 Rules
-- **Only the shop's Wi-Fi.** The app talks to the PC and to nothing else. No internet service, no account, no analytics.
+- **Only the shop's Wi-Fi, with one exception.** The app talks to the PC and sends nothing about the shop anywhere else. No account, no analytics. The one use of the internet (owner's decision, 2026-11-30): once a day when the app is opened, and when the owner asks, it asks GitHub Releases whether a newer `barakah-helper-<version>-release.apk` exists, shows a notice, and on "আপডেট করুন" downloads that file and hands it to Android's installer. Nothing is sent but the request itself. The person confirms the install; Android refuses a file not signed with the same key.
 - **Which messages leave the phone.** Only messages whose sender is on the list: bKash, Nagad, Rocket (DBBL), Upay and the other providers of §17, and the four operators (Grameenphone, Robi/Airtel, Banglalink, Teletalk) for recharge confirmations. The owner can switch a sender off and add one. Every other message stays on the phone.
 - **Never an OTP.** A message that looks like a one-time code or verification code (OTP, verification code, "do not share", ভেরিফিকেশন কোড, ওটিপি, পিন) is not sent, even from a listed sender. This check has tests.
 - **Nothing is lost.** If the PC is off or the phone is away from the shop, messages wait on the phone (at most 500, at most 7 days) and are sent when the PC answers again. The PC keeps the same text once, so sending twice is harmless. `at` carries the time the phone received it.
@@ -975,6 +975,41 @@ A small Android app that does the two things the phone page in the browser canno
 
 ### 20.5 Not in this app
 Selling, stock, dues, reports, cloud sync, automatic calling, reading old SMS from the phone's inbox, sending SMS, iPhone.
+
+---
+
+## 21. Faster selling — added 2026-11-30
+
+Four ways to put an item in the cart with less typing. Built in this order, cheapest and surest first. After each one the owner times a three-item sale; what is not really faster is dropped.
+
+**The rule of §19 holds for all of them: software suggests, a person confirms.** Nothing from a phone or a microphone goes into the cart by itself.
+
+### 21.1 Quick buttons (PC)
+- A row of buttons on the POS, under the search box, for the products sold most often. One click, or `Alt+1` … `Alt+9`, `Alt+0`, adds the product exactly as picking it from the search does.
+- By itself the row holds the products that appeared on the most memos in the last 30 days. The owner can pin a product (it stays, first in the row) and remove one (it does not come back by itself). At most ten buttons.
+- Pins and removals are kept per computer (`app_settings`: `pos_quick_pinned`, `pos_quick_hidden`), not synced.
+
+### 21.2 Sell by money (PC)
+- The unit button of a cart line gets a third choice, `৳`: the cashier types the money and the app works out the quantity. Offered wherever single units may be sold.
+- Goods kept by weight or volume (small unit গ্রাম or মি.লি.): the quantity is rounded UP to the next gram or ml and the line is charged exactly the money typed ("৳20 worth of lentils" is 143 gm for ৳20.00). The shop gives away less than one gram; the customer is never short.
+- Goods counted in pieces: as many whole pieces as the money buys, charged at their own price (৳20 of a ৳3 item is 6 pieces for ৳18). The line shows what it came to.
+- The repository works the quantity out again from the money when saving; the screen is not trusted.
+
+### 21.3 Barcode (PC, then the helper app)
+- A scanned code that is exactly one product's barcode goes straight into the cart: no list, no second Enter.
+- Product form: "scan to fill" for the barcode field.
+- Helper app: "Scan to sell" uses the phone camera and sends the code to the POS that is open on the PC, so barcodes can be tried before a scanner is bought.
+
+### 21.4 Voice from the phone (helper app + PC) — a trial first
+- Hold-to-talk in the helper app; Android's own speech recognition turns Bangla speech into text (needs the microphone permission; whether it works without internet depends on the phone).
+- The text goes to the PC over the phone bridge and fills the POS search box, which shows its usual sounds-like matches. The cashier picks with Enter.
+- Only if the trial is faster for the owner: quantity and unit words ("দুই পাতা", "দেড় কেজি", "আধা লিটার") are understood and filled in on the line.
+
+### 21.5 Shared: phone → POS
+21.3 and 21.4 use one new channel of the phone bridge: `POST /b/<code>/api/pos` with `{ kind: "barcode" | "voice", text }`, collected by the PC like SMS are. It is only acted on while the POS screen is open; otherwise it is dropped.
+
+### 21.6 Not in this section
+A product list on the phone, selling from the phone, automatic adding without confirmation, speech recognition on the PC.
 
 ---
 
@@ -1065,6 +1100,8 @@ Selling, stock, dues, reports, cloud sync, automatic calling, reading old SMS fr
 | vip | ভিআইপি | VIP |
 | theme / themeLight / themeDark | থিম / লাইট (সাদা) / ডার্ক (কালো) | Theme / Light / Dark |
 | roundOff | খুচরা সমন্বয় | Rounding |
+| loosePrice | খুচরা দাম | Single-piece price |
+| kg / litre / sack / dozen | কেজি / লিটার / বস্তা / ডজন | kg / litre / sack / dozen |
 | stockNegative | স্টক শূন্যের নিচে (গুনে মিলান) | Stock below zero (count it again) |
 | cashShort / cashOver | ক্যাশ কম / ক্যাশ বেশি | Cash short / Cash over |
 | shopCosts | দোকানের খরচ | Shop costs |

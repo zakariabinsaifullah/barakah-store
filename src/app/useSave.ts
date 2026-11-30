@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { errorKey } from '@/lib/form';
+import { refreshShopData } from './refresh';
 
 /**
  * Runs a write, refreshes every list, and shows a Bangla toast for success or failure.
@@ -18,7 +19,7 @@ export function useSave() {
       setSaving(true);
       try {
         await action();
-        await queryClient.invalidateQueries();
+        await refreshShopData(queryClient);
         toast.success(t(doneKey));
         return true;
       } catch (e) {

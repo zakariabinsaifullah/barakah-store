@@ -37,6 +37,17 @@ export const takeSms = () =>
   invoke<{ sender?: string; body: string; at?: number | null }[]>('bridge_take_sms');
 export const bridgeStatus = () => invoke<BridgeStatus>('bridge_status');
 
+/** Something the phone sent for the sale screen: a scanned barcode or spoken words. */
+export interface PosInput {
+  kind: 'barcode' | 'voice';
+  text: string;
+  /** Other ways the speech may have been heard, best first. */
+  alts: string[];
+  /** When the PC received it (ms since 1970). */
+  at: number;
+}
+export const takePosInputs = () => invoke<PosInput[]>('bridge_take_pos');
+
 /** A new pairing code: 12 letters and digits, without the easily confused ones. */
 export function newPairingCode(): string {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';

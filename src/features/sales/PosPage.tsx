@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useApp } from '@/app/appContext';
+import { type PosInput, takePosInputs } from '@/bridge/bridge';
+import { refreshShopData } from '@/app/refresh';
 import { useSettings } from '@/app/settingsContext';
 import { useLeaveGuard } from '@/app/useLeaveGuard';
 import { useSaleSettings } from '@/app/useShopData';
@@ -24,14 +26,17 @@ import {
   BROWSE_LIMIT,
   browseProducts,
   searchProducts,
+  findByBarcode,
 } from '@/db/repos/productsRepo';
 import { createSale, getSale, type SaleInput } from '@/db/repos/salesRepo';
 import type { BatchStockRow, PaymentMethod } from '@/db/schema';
-import { computeTotals, parseDiscount, priceSplits } from '@/domain/cart';
+import { computeTotals, parseDiscount, priceSplits, qtyForAmount } from '@/domain/cart';
 import { daysBetween, formatMonthYear, todayDhaka } from '@/domain/dates';
 import { parseIntLoose, withDigits } from '@/domain/digits';
 import { isExpired, planLine } from '@/domain/fefo';
 import { formatTaka, mulDiv, paisaToInput, toPaisa } from '@/domain/money';
+import { MEASURED_UNITS, parseQty } from '@/domain/qty';
+import { spokenProduct } from '@/domain/voice';
 import { cn } from '@/lib/cn';
 import { isDialogOpen } from '@/lib/dom';
 import { errorKey } from '@/lib/form';
@@ -40,8 +45,10 @@ import { ExpiryBadge } from '../products/ExpiryBadge';
 import { useUnitLabel } from '../products/units';
 import { CustomerPicker } from './CustomerPicker';
 import { MemoPrint } from './Memo';
+import { QuickButtons } from './QuickButtons';
 
-type Unit = 'pack' | 'loose';
+/** `money`: the cashier types the taka and the app works out the quantity. */
+type Unit = 'pack' | 'loose' | 'money';
 
 interface CartLine {
   key: string;
@@ -70,11 +77,21 @@ interface Held {
 
 const METHODS: PaymentMethod[] = ['cash', 'bkash', 'nagad', 'rocket'];
 const MAX_HOLDS = 5;
+/** A barcode or spoken words from the phone are only used while they are this fresh. */
+const PHONE_INPUT_MAX_AGE_MS = 15_000;
 const inputClass =
   'h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-right tabular-nums placeholder:text-subtle';
 
 const hasPack = (p: ProductListRow) => p.units_per_pack > 1 && !!p.pack_unit;
 const defaultUnit = (p: ProductListRow): Unit => (hasPack(p) ? 'pack' : 'loose');
+/** The ways a product can be counted at the till, in the order Tab goes through them. */
+const unitsOf = (p: ProductListRow): Unit[] => {
+  const single = !hasPack(p) || !!p.allow_loose_sale;
+  return [
+    ...(hasPack(p) ? (['pack'] as Unit[]) : []),
+    ...(single ? (['loose', 'money'] as Unit[]) : []),
+  ];
+};
 
 export function PosPage() {
   const { t } = useTranslation();
@@ -162,20 +179,42 @@ export function PosPage() {
   const computed = useMemo(
     () =>
       lines.map((line) => {
-        const n = parseIntLoose(line.count);
-        const qty = n && n > 0 ? n * (line.unit === 'pack' ? line.product.units_per_pack : 1) : 0;
+        // A part of a pack may be typed ("1.5" kg, "0.5" strip) when pieces can be sold;
+        // otherwise only whole numbers.
+        const perUnit = line.unit === 'pack' ? line.product.units_per_pack : 1;
+        const options = { batchId: line.batchId, allowExpired: !sale.blockExpired };
+        let qty: number;
+        // Set when the line is charged exactly the money typed (goods kept by weight or volume).
+        let amount: number | null = null;
+        if (line.unit === 'money') {
+          const typed = toPaisa(line.count || '0') ?? 0;
+          const measured = MEASURED_UNITS.includes(line.product.base_unit);
+          const inUse = planLine(line.batches, 1, today, options).splits[0]?.batch;
+          qty = qtyForAmount(typed, {
+            mrpPerPack: inUse?.mrp_per_pack ?? line.product.mrp_per_pack,
+            unitsPerPack: inUse?.units_per_pack ?? line.product.units_per_pack,
+            measured,
+            loosePrice: line.product.loose_price,
+          });
+          if (measured && qty > 0) amount = typed;
+        } else {
+          qty =
+            (line.unit === 'pack' && !line.product.allow_loose_sale
+              ? (parseIntLoose(line.count) ?? 0) * perUnit
+              : parseQty(line.count, perUnit)) || 0;
+        }
         const lineDiscount = toPaisa(line.discount || '0');
         if (qty === 0 || lineDiscount === null) {
-          return { line, qty, plan: null, priced: [], total: 0, bad: true };
+          return { line, qty, amount, plan: null, priced: [], total: 0, bad: true };
         }
-        const plan = planLine(line.batches, qty, today, {
-          batchId: line.batchId,
-          allowExpired: !sale.blockExpired,
-        });
-        const priced = plan.error ? [] : priceSplits(plan.splits, lineDiscount);
+        const plan = planLine(line.batches, qty, today, options);
+        const priced = plan.error
+          ? []
+          : priceSplits(plan.splits, lineDiscount, line.product.loose_price, amount);
         return {
           line,
           qty,
+          amount,
           plan,
           priced,
           total: priced.reduce((s, p) => s + p.lineTotal, 0),
@@ -226,6 +265,15 @@ export function PosPage() {
    */
   const pickFromSearch = async () => {
     const text = search;
+    // A scanned barcode is one unbroken code: when it is exactly one product's barcode, that
+    // product goes in, whatever else the search might have matched.
+    if (/^[0-9A-Za-z-]{6,}$/.test(text.trim())) {
+      const scanned = await findByBarcode(ctx.db, text);
+      if (scanned) {
+        await addProduct(scanned);
+        return;
+      }
+    }
     if (!text.trim() || (term === text && list[active])) {
       if (list[active]) await addProduct(list[active]);
       return;
@@ -240,8 +288,9 @@ export function PosPage() {
   const addProduct = async (product: ProductListRow) => {
     const existing = lines.find((l) => l.product.id === product.id);
     if (existing) {
-      const n = parseIntLoose(existing.count) ?? 0;
-      updateLine(existing.key, { count: String(n + 1) });
+      // One more of it; a typed part-quantity ("1.5") is left as it is.
+      const n = existing.unit === 'money' ? null : parseIntLoose(existing.count);
+      if (n !== null) updateLine(existing.key, { count: String(n + 1) });
       setSearch('');
       focusQty(existing.key);
       return;
@@ -268,8 +317,14 @@ export function PosPage() {
     focusSearch();
   };
   const toggleUnit = (line: CartLine) => {
-    if (!hasPack(line.product) || !line.product.allow_loose_sale) return;
-    updateLine(line.key, { unit: line.unit === 'pack' ? 'loose' : 'pack' });
+    const choices = unitsOf(line.product);
+    if (choices.length < 2) return;
+    const next = choices[(choices.indexOf(line.unit) + 1) % choices.length] as Unit;
+    // The number typed means something else in the new unit: start again from empty for money.
+    updateLine(line.key, {
+      unit: next,
+      ...(next === 'money' || line.unit === 'money' ? { count: next === 'money' ? '' : '1' } : {}),
+    });
   };
 
   const reset = () => {
@@ -318,6 +373,54 @@ export function PosPage() {
     setHolds((h) => h.filter((x) => x.id !== held.id));
     focusSearch();
   };
+
+  // ───────── from the phone: a scanned barcode or spoken words (PLAN §21) ─────────
+  // Only a suggestion: a barcode adds its one product like a scan at the PC would; spoken
+  // words fill the search box, and the cashier picks with Enter.
+  const fromPhone = useRef<(input: PosInput) => Promise<void>>(async () => undefined);
+  fromPhone.current = async (input) => {
+    if (input.kind === 'barcode') {
+      const product = await findByBarcode(ctx.db, input.text);
+      if (product) {
+        toast.success(t('pos.phoneBarcode', { name: product.name }));
+        await addProduct(product);
+        return;
+      }
+      toast.error(t('pos.phoneBarcodeUnknown', { code: input.text }));
+      setSearch(input.text);
+      focusSearch();
+      return;
+    }
+    // The first way of hearing it that finds a product is used.
+    const heard = [input.text, ...input.alts].map(spokenProduct).filter(Boolean);
+    let chosen = heard[0] ?? '';
+    for (const words of heard) {
+      if ((await searchProducts(ctx.db, words, 1)).length > 0) {
+        chosen = words;
+        break;
+      }
+    }
+    if (!chosen) return;
+    toast(t('pos.phoneVoice', { text: input.text }));
+    setBrowse(false);
+    setSearch(chosen);
+    setActive(0);
+    focusSearch();
+  };
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void takePosInputs()
+        .then(async (inputs) => {
+          // Old ones (sent while nobody was at this screen) are ignored.
+          for (const input of inputs.filter((i) => Date.now() - i.at < PHONE_INPUT_MAX_AGE_MS)) {
+            if (isDialogOpen()) break;
+            await fromPhone.current(input);
+          }
+        })
+        .catch(() => undefined);
+    }, 700);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // "কপি করে নতুন বিক্রি": start a cart from an old sale.
   const copyFrom = (location.state as { copyFrom?: string } | null)?.copyFrom;
@@ -387,6 +490,7 @@ export function PosPage() {
       lines: computed.map((c) => ({
         productId: c.line.product.id,
         qty: c.qty,
+        amount: c.amount,
         batchId: c.line.batchId,
         lineDiscount: toPaisa(c.line.discount || '0') ?? 0,
       })),
@@ -403,7 +507,7 @@ export function PosPage() {
     try {
       const result = await createSale(ctx, deviceCode, input, today);
       // The lists refresh in the background: the cashier does not wait for them.
-      void queryClient.invalidateQueries();
+      void refreshShopData(queryClient);
       toast.success(t('pos.saved', { invoice: digits(result.invoiceNo) }));
       if (print) setPrintId(result.id);
       // Upload this sale a few seconds from now (if cloud sync is on).
@@ -576,6 +680,7 @@ export function PosPage() {
           )}
         </div>
 
+        <QuickButtons onPick={(p) => void addProduct(p).catch(report)} />
         {outOfStock && (
           <div className="mb-3 rounded-xl border border-warning/40 bg-warning/10 p-4">
             <div className="flex flex-wrap items-center gap-3">
@@ -629,9 +734,9 @@ export function PosPage() {
             {lines.length === 0 && (
               <p className="px-6 py-14 text-center text-muted">{t('pos.emptyCart')}</p>
             )}
-            {computed.map(({ line, plan, priced, total }) => {
+            {computed.map(({ line, qty, plan, priced, total }) => {
               const p = line.product;
-              const canToggle = hasPack(p) && !!p.allow_loose_sale;
+              const canToggle = unitsOf(p).length > 1;
               const stockNow = line.batches
                 .filter((b) => !isExpired(b, today))
                 .reduce((s, b) => s + Math.max(b.qty, 0), 0);
@@ -719,15 +824,28 @@ export function PosPage() {
                           paisa={
                             line.unit === 'pack'
                               ? (plan?.splits[0]?.batch.mrp_per_pack ?? p.mrp_per_pack)
-                              : mulDiv(
+                              : (p.loose_price ??
+                                mulDiv(
                                   plan?.splits[0]?.batch.mrp_per_pack ?? p.mrp_per_pack,
                                   1,
                                   p.units_per_pack,
-                                )
+                                ))
                           }
                         />{' '}
                         / {unitLabel(line.unit === 'pack' ? p.pack_unit : p.base_unit)}
                       </span>
+                      {/* Sold by money: what the money buys. */}
+                      {line.unit === 'money' && qty > 0 && (
+                        <span className="font-medium text-ink">
+                          ={' '}
+                          <QtyText
+                            qty={qty}
+                            unitsPerPack={p.units_per_pack}
+                            baseUnit={p.base_unit}
+                            packUnit={p.pack_unit}
+                          />
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -737,7 +855,7 @@ export function PosPage() {
                         else qtyRefs.current.delete(line.key);
                       }}
                       type="text"
-                      inputMode="numeric"
+                      inputMode="decimal"
                       value={line.count}
                       onChange={(e) => updateLine(line.key, { count: e.target.value })}
                       onKeyDown={(e) => {
@@ -760,7 +878,9 @@ export function PosPage() {
                       title={canToggle ? t('pos.toggleUnit') : undefined}
                       className="h-10 flex-1 rounded-lg border border-line-strong bg-raised px-2 text-sm font-medium disabled:opacity-70"
                     >
-                      {unitLabel(line.unit === 'pack' ? p.pack_unit : p.base_unit)}
+                      {line.unit === 'money'
+                        ? t('pos.byMoney')
+                        : unitLabel(line.unit === 'pack' ? p.pack_unit : p.base_unit)}
                     </button>
                   </div>
                   <input

@@ -3,7 +3,15 @@ import type { RepoCtx } from '@/db/repos/base';
 import { createCustomer, getCustomer } from '@/db/repos/customersRepo';
 import { ensureDevice } from '@/db/repos/deviceRepo';
 import { getStatement, listPromises, receivePayment, setPromise } from '@/db/repos/ledgerRepo';
-import { addOpeningStock, createProduct, getProduct, listBatches } from '@/db/repos/productsRepo';
+import {
+  addOpeningStock,
+  createProduct,
+  findByBarcode,
+  getProduct,
+  listBatches,
+  type ProductInput,
+  updateProduct,
+} from '@/db/repos/productsRepo';
 import {
   createSale,
   getSale,
@@ -13,8 +21,10 @@ import {
   splitRefund,
   voidSale,
 } from '@/db/repos/salesRepo';
-import { computeTotals, parseDiscount } from '@/domain/cart';
+import { getQuickChoices, listQuickProducts, setQuickChoices } from '@/db/repos/quickRepo';
+import { computeTotals, parseDiscount, qtyForAmount } from '@/domain/cart';
 import { planLine, type StockBatch } from '@/domain/fefo';
+import { parseQty } from '@/domain/qty';
 import { createTestDb, type NodeDb } from '../helpers/nodeDb';
 
 const TODAY = '2026-11-26';
@@ -38,30 +48,32 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
+const productInput = (name: string): ProductInput => ({
+  kind: 'medicine',
+  name,
+  name_bn: null,
+  company_id: null,
+  generic_name: null,
+  strength: null,
+  dosage_form: 'tablet',
+  category: null,
+  base_unit: 'pcs',
+  pack_unit: 'strip',
+  units_per_pack: 10,
+  mrp_per_pack: 1200,
+  purchase_price_per_pack: 1000,
+  reorder_level: 0,
+  track_expiry: true,
+  allow_loose_sale: true,
+  rx_required: false,
+  rack: null,
+  barcode: null,
+  note: null,
+});
+
 /** A product sold in strips of 10 at ৳12 a strip, with the given batches. */
 async function product(name: string, batches: [batchNo: string, expiry: string, qty: number][]) {
-  const id = await createProduct(ctx, {
-    kind: 'medicine',
-    name,
-    name_bn: null,
-    company_id: null,
-    generic_name: null,
-    strength: null,
-    dosage_form: 'tablet',
-    category: null,
-    base_unit: 'pcs',
-    pack_unit: 'strip',
-    units_per_pack: 10,
-    mrp_per_pack: 1200,
-    purchase_price_per_pack: 1000,
-    reorder_level: 0,
-    track_expiry: true,
-    allow_loose_sale: true,
-    rx_required: false,
-    rack: null,
-    barcode: null,
-    note: null,
-  });
+  const id = await createProduct(ctx, productInput(name));
   for (const [batchNo, expiryDate, qty] of batches) {
     await addOpeningStock(ctx, {
       productId: id,
@@ -265,6 +277,219 @@ describe('sales', () => {
     expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(await stockOf(a)).toBe(100);
     expect((await getCustomer(db, customerId))!.balance).toBe(0);
+  });
+
+  it('charges whole packs at the pack price and single pieces at the piece price', async () => {
+    // A packet of 12 for ৳100; one piece alone is ৳10.
+    const id = await createProduct(ctx, {
+      kind: 'variety',
+      name: 'Biscuit',
+      name_bn: null,
+      company_id: null,
+      generic_name: null,
+      strength: null,
+      dosage_form: null,
+      category: null,
+      base_unit: 'pcs',
+      pack_unit: 'packet',
+      units_per_pack: 12,
+      mrp_per_pack: 10000,
+      purchase_price_per_pack: 8400,
+      loose_price: 1000,
+      reorder_level: 0,
+      track_expiry: false,
+      allow_loose_sale: true,
+      rx_required: false,
+      rack: null,
+      barcode: null,
+      note: null,
+    });
+    await addOpeningStock(ctx, {
+      productId: id,
+      batchNo: null,
+      expiryDate: null,
+      qty: 120,
+      purchasePricePerPack: 8400,
+      mrpPerPack: 10000,
+    });
+    const total = async (qty: number) =>
+      (
+        await createSale(
+          ctx,
+          'A',
+          sale({ lines: [{ productId: id, qty }], paid: 1_000_000, roundToTaka: false }),
+          TODAY,
+        )
+      ).total;
+    expect(await total(1)).toBe(1000); // one piece
+    expect(await total(3)).toBe(3000); // three pieces
+    expect(await total(12)).toBe(10000); // a whole packet
+    expect(await total(14)).toBe(12000); // a packet + 2 pieces
+    expect(await stockOf(id)).toBe(120 - 30);
+  });
+
+  it('sells goods kept by weight: grams in stock, priced by the kg', async () => {
+    // Red lentils: ৳140 a kg, bought as a 50 kg sack for ৳6,000 (৳120 a kg).
+    const id = await createProduct(ctx, {
+      kind: 'variety',
+      name: 'Red lentils',
+      name_bn: 'মসুর ডাল',
+      company_id: null,
+      generic_name: null,
+      strength: null,
+      dosage_form: null,
+      category: null,
+      base_unit: 'gm',
+      pack_unit: 'kg',
+      units_per_pack: 1000,
+      mrp_per_pack: 14000,
+      purchase_price_per_pack: 12000,
+      reorder_level: 5000,
+      track_expiry: false,
+      allow_loose_sale: true,
+      rx_required: false,
+      rack: null,
+      barcode: null,
+      note: null,
+    });
+    await addOpeningStock(ctx, {
+      productId: id,
+      batchNo: null,
+      expiryDate: null,
+      qty: 50_000,
+      purchasePricePerPack: 12000,
+      mrpPerPack: 14000,
+    });
+    const total = async (text: string, perUnit: number) =>
+      (
+        await createSale(
+          ctx,
+          'A',
+          sale({
+            lines: [{ productId: id, qty: parseQty(text, perUnit)! }],
+            paid: 1_000_000,
+            roundToTaka: false,
+          }),
+          TODAY,
+        )
+      ).total;
+    expect(await total('50', 1)).toBe(700); // 50 gm = ৳7
+    expect(await total('২০০', 1)).toBe(2800); // 200 gm, Bangla digits
+    expect(await total('1', 1000)).toBe(14000); // 1 kg
+    expect(await total('1.5', 1000)).toBe(21000); // one and a half kg
+    expect(await stockOf(id)).toBe(50_000 - 50 - 200 - 1000 - 1500);
+
+    // Only amounts that come out as whole grams (or whole tablets) are accepted.
+    expect(parseQty('0.05', 1000)).toBe(50);
+    expect(parseQty('.25', 1000)).toBe(250);
+    expect(parseQty('1.5', 10)).toBe(15);
+    expect(parseQty('0.33', 10)).toBeNull();
+    expect(parseQty('1.5', 1)).toBeNull();
+    for (const bad of ['', '0', 'abc', '-2', '1.2.3']) expect(parseQty(bad, 1000)).toBeNull();
+  });
+
+  it('sells by money: exact for goods kept by weight, whole pieces for counted goods', async () => {
+    const base = {
+      kind: 'variety' as const,
+      name_bn: null,
+      company_id: null,
+      generic_name: null,
+      strength: null,
+      dosage_form: null,
+      category: null,
+      reorder_level: 0,
+      track_expiry: false,
+      allow_loose_sale: true,
+      rx_required: false,
+      rack: null,
+      barcode: null,
+      note: null,
+    };
+    // Lentils at ৳140 a kg, kept in grams.
+    const dal = await createProduct(ctx, {
+      ...base,
+      name: 'Dal',
+      base_unit: 'gm',
+      pack_unit: 'kg',
+      units_per_pack: 1000,
+      mrp_per_pack: 14000,
+      purchase_price_per_pack: 12000,
+    });
+    // Candy at ৳3 a piece, no pack.
+    const candy = await createProduct(ctx, {
+      ...base,
+      name: 'Candy',
+      base_unit: 'pcs',
+      pack_unit: null,
+      units_per_pack: 1,
+      mrp_per_pack: 300,
+      purchase_price_per_pack: 200,
+    });
+    for (const [id, qty, cost, mrp] of [
+      [dal, 50_000, 12000, 14000],
+      [candy, 100, 200, 300],
+    ] as const) {
+      await addOpeningStock(ctx, {
+        productId: id,
+        batchNo: null,
+        expiryDate: null,
+        qty,
+        purchasePricePerPack: cost,
+        mrpPerPack: mrp,
+      });
+    }
+
+    // ৳20 of lentils: 143 gm (rounded up), charged exactly ৳20. The qty sent is ignored.
+    const byMoney = await createSale(
+      ctx,
+      'A',
+      sale({ lines: [{ productId: dal, qty: 1, amount: 2000 }], paid: 2000, roundToTaka: false }),
+      TODAY,
+    );
+    expect(byMoney.total).toBe(2000);
+    const saved = (await getSale(db, byMoney.id))!.items;
+    expect(saved.map((i) => [i.qty, i.line_total])).toEqual([[143, 2000]]);
+    expect(await stockOf(dal)).toBe(50_000 - 143);
+
+    // Counted goods: the screen turns ৳20 into 6 pieces, sold at their own price (৳18).
+    expect(qtyForAmount(2000, { mrpPerPack: 300, unitsPerPack: 1, measured: false })).toBe(6);
+    // A packet of 12 for ৳100 with ৳10 single pieces: ৳130 buys a packet and 3 pieces.
+    expect(
+      qtyForAmount(13000, {
+        mrpPerPack: 10000,
+        unitsPerPack: 12,
+        measured: false,
+        loosePrice: 1000,
+      }),
+    ).toBe(15);
+    // Money for a counted product is refused by the repository: only weights are worked out there.
+    await expect(
+      createSale(ctx, 'A', sale({ lines: [{ productId: candy, qty: 1, amount: 2000 }] }), TODAY),
+    ).rejects.toThrow('badQty');
+  });
+
+  it('offers the most-sold products as quick buttons, pinned first, hidden never', async () => {
+    const [a, b, c] = (await Promise.all(
+      ['Aaa', 'Bbb', 'Ccc'].map((n) => product(n, [[`${n}1`, '2027-06-30', 100]])),
+    )) as [string, string, string];
+    const sell = (id: string) =>
+      createSale(ctx, 'A', sale({ lines: [{ productId: id, qty: 10 }], paid: 100000 }), TODAY);
+    await sell(a);
+    await sell(b);
+    await sell(b);
+    const names = async (pinned: string[], hidden: string[]) =>
+      (await listQuickProducts(db, { pinned, hidden, since: TODAY })).map((p) => p.name);
+    expect(await names([], [])).toEqual(['Bbb', 'Aaa']); // most memos first
+    expect(await names([c], [])).toEqual(['Ccc', 'Bbb', 'Aaa']); // pinned first, even unsold
+    expect(await names([c], [b])).toEqual(['Ccc', 'Aaa']); // a removed one stays away
+    // A barcode finds its product only when exactly one product carries it.
+    expect(await findByBarcode(db, '8941100000019')).toBeNull();
+    await updateProduct(ctx, a, { ...productInput('Aaa'), barcode: '8941100000019' });
+    expect((await findByBarcode(db, ' 8941100000019 '))?.name).toBe('Aaa');
+    await updateProduct(ctx, b, { ...productInput('Bbb'), barcode: '8941100000019' });
+    expect(await findByBarcode(db, '8941100000019')).toBeNull();
+    await setQuickChoices(db, { pinned: [c], hidden: [b] });
+    expect(await getQuickChoices(db)).toEqual({ pinned: [c], hidden: [b] });
   });
 
   it('numbers invoices in order and repairs a rewound counter', async () => {

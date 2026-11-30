@@ -21,7 +21,10 @@ class SettingsScreen : Screen(R.layout.fragment_settings) {
         tap(R.id.set_language) { host.chooseLanguage() }
         tap(R.id.set_privacy) { host.showPrivacy() }
         // Rows that only show something have no arrow and do nothing when tapped.
-        for (id in listOf(R.id.set_computer, R.id.set_about)) {
+        tap(R.id.set_about) {
+            if (host.update != null) host.showHome() else host.checkForUpdate(manual = true)
+        }
+        for (id in listOf(R.id.set_computer)) {
             view.findViewById<View>(id).apply {
                 isClickable = false
                 findViewById<View>(R.id.row_chevron).visibility = View.GONE
@@ -85,9 +88,16 @@ class SettingsScreen : Screen(R.layout.fragment_settings) {
         // App
         row(v, R.id.set_language, getString(R.string.set_language), getString(host.languageLabel()))
         row(v, R.id.set_privacy, getString(R.string.set_privacy), getString(R.string.set_privacy_sub))
+        val newer = host.update
         row(
-            v, R.id.set_about, getString(R.string.app_name),
-            host.num(getString(R.string.about_version, BuildConfig.VERSION_NAME)),
+            v, R.id.set_about, getString(R.string.set_update),
+            host.num(
+                if (newer == null) {
+                    getString(R.string.set_update_sub, BuildConfig.VERSION_NAME)
+                } else {
+                    getString(R.string.set_update_ready, BuildConfig.VERSION_NAME, newer.version)
+                },
+            ),
         )
     }
 }

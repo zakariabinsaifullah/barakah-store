@@ -93,6 +93,20 @@ object BridgeClient {
             JSONObject().put("sender", sender).put("body", body).put("at", receivedAtMs),
         )
 
+    /**
+     * Sends a scanned barcode or spoken words to the sale screen open on the PC (PLAN §21).
+     * `texts`: what was scanned, or the ways the speech may have been heard, best first.
+     */
+    fun sendPos(pairing: Pairing, kind: String, texts: List<String>): Boolean =
+        post(
+            pairing,
+            "/api/pos",
+            JSONObject()
+                .put("kind", kind)
+                .put("text", texts.firstOrNull().orEmpty())
+                .put("alts", org.json.JSONArray(texts.drop(1))),
+        )
+
     private fun post(pairing: Pairing, path: String, json: JSONObject): Boolean {
         val payload = json.toString().toByteArray(Charsets.UTF_8)
         val conn = try {

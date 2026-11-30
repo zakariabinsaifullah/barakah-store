@@ -24,6 +24,9 @@ const MAX_QUEUE: usize = 200;
 /// At most this many requests are handled at once; a device that opens thousands of
 /// connections cannot make this small shop PC start thousands of threads.
 const MAX_CONNECTIONS: usize = 16;
+/// Barcodes and spoken words waiting for the sale screen; only the newest few are kept.
+const MAX_POS_QUEUE: usize = 20;
+const MAX_POS_TEXT: usize = 200;
 
 #[derive(Default)]
 struct Shared {
@@ -32,6 +35,8 @@ struct Shared {
     pending: Mutex<Vec<Value>>,
     /// SMS texts received from the phone, waiting for the app to collect them.
     sms: Mutex<Vec<Value>>,
+    /// Barcodes scanned and words spoken on the phone, for the sale screen that is open.
+    pos: Mutex<Vec<Value>>,
     last_seen: Mutex<Option<Instant>>,
     /// Requests being handled right now.
     busy: AtomicUsize,
@@ -197,6 +202,38 @@ fn handle(mut stream: TcpStream, shared: &Shared) {
             }
             _ => respond(&mut stream, "400 Bad Request", "text/plain", b"bad request"),
         },
+        // Something for the open sale screen: a scanned barcode or spoken words. It is only a
+        // suggestion there (PLAN §21); the PC decides what, if anything, goes into the cart.
+        ("POST", "/api/pos") => match serde_json::from_slice::<Value>(&body) {
+            Ok(v) => {
+                let kind = v.get("kind").and_then(|k| k.as_str()).unwrap_or("");
+                let short = |s: &str| s.trim().chars().take(MAX_POS_TEXT).collect::<String>();
+                let text = short(v.get("text").and_then(|t| t.as_str()).unwrap_or(""));
+                // Other ways the speech might have been heard, best first.
+                let alts: Vec<String> = v
+                    .get("alts")
+                    .and_then(|a| a.as_array())
+                    .map(|a| a.iter().filter_map(|x| x.as_str()).map(short).take(4).collect())
+                    .unwrap_or_default();
+                if !matches!(kind, "barcode" | "voice") || text.is_empty() {
+                    respond(&mut stream, "400 Bad Request", "text/plain", b"bad request");
+                    return;
+                }
+                let at = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                let mut queue = lock(&shared.pos);
+                // Nobody may be at the sale screen: old items are dropped, never piled up.
+                if queue.len() >= MAX_POS_QUEUE {
+                    queue.remove(0);
+                }
+                queue.push(json!({ "kind": kind, "text": text, "alts": alts, "at": at }));
+                drop(queue);
+                json_ok(&mut stream, &json!({ "ok": true }));
+            }
+            _ => respond(&mut stream, "400 Bad Request", "text/plain", b"bad request"),
+        },
         _ => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
     }
 }
@@ -278,6 +315,12 @@ pub fn bridge_take_sms(state: State<'_, BridgeState>) -> Vec<Value> {
     std::mem::take(&mut *lock(&state.shared.sms))
 }
 
+/// Hands over what the phone scanned or heard since the last call (for the open sale screen).
+#[tauri::command]
+pub fn bridge_take_pos(state: State<'_, BridgeState>) -> Vec<Value> {
+    std::mem::take(&mut *lock(&state.shared.pos))
+}
+
 #[tauri::command]
 pub fn bridge_status(state: State<'_, BridgeState>) -> BridgeStatus {
     let port = lock(&state.running).as_ref().map(|r| r.0);
@@ -310,7 +353,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let server = Arc::clone(&shared);
         std::thread::spawn(move || {
-            for stream in listener.incoming().take(8).flatten() {
+            for stream in listener.incoming().take(12).flatten() {
                 handle(stream, &server);
             }
         });
@@ -336,6 +379,20 @@ mod tests {
             lock(&shared.sms)[0],
             json!({ "sender": "bKash", "body": "Cash In Tk 500", "at": 1795000000000i64 })
         );
+        // A scanned barcode is queued for the sale screen; anything else is refused.
+        let post = |path: &str, body: &str| {
+            request(
+                port,
+                &format!("POST /b/abc12345{path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{body}", body.len()),
+            )
+        };
+        assert!(post("/api/pos", r#"{"kind":"barcode","text":" 8941100000019 ","x":1}"#).starts_with("HTTP/1.1 200"));
+        assert!(post("/api/pos", r#"{"kind":"delete","text":"x"}"#).starts_with("HTTP/1.1 400"));
+        assert!(post("/api/pos", r#"{"kind":"voice","text":""}"#).starts_with("HTTP/1.1 400"));
+        let queued = lock(&shared.pos).clone();
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0]["kind"], "barcode");
+        assert_eq!(queued[0]["text"], "8941100000019");
         let done = "POST /b/abc12345/api/done HTTP/1.1\r\nContent-Length: 10\r\n\r\n{\"id\":\"1\"}";
         assert!(request(port, done).starts_with("HTTP/1.1 200"));
         assert!(lock(&shared.pending).is_empty());

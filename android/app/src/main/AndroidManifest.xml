@@ -5,6 +5,8 @@
     <!-- Only to reach the shop computer on the same Wi-Fi. The app talks to nothing else. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Hold-to-talk on the Sell screen. Listens only while the button is held down. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- To be handed new SMS as they arrive. The app cannot read old messages or send any. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
 
@@ -16,13 +18,27 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- To hand a downloaded update of THIS app to Android's installer. The person still has
+         to confirm the install, and Android only accepts a file signed with the same key. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
 
     <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+
+    <!-- Lets the app find the phone's own speech-to-text service (Android 11 and newer). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -69,6 +85,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a local-network link to the shop computer to show codes to dial and hand over SMS" />
         </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <receiver
             android:name=".BootReceiver"

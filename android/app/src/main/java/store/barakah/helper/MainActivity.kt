@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -33,6 +34,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import java.io.File
 import java.util.Date
 import java.util.concurrent.Executors
 
@@ -52,7 +54,17 @@ class MainActivity : AppCompatActivity() {
     var waitingSms: Int = 0
         private set
 
+    /** A newer version of this app, when one was found on GitHub. */
+    var update: AppUpdate? = null
+        private set
+
+    /** Percent of the update downloaded so far (-1 = size unknown); null = not downloading. */
+    var updateProgress: Int? = null
+        private set
+
     private val worker = Executors.newSingleThreadExecutor()
+    /** Its own thread: the internet may be slow and must not hold up the link to the PC. */
+    private val updates = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private lateinit var pill: TextView
     private lateinit var nav: BottomNavigationView
@@ -85,6 +97,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** What was sent to the computer's sale screen lately, newest first. */
+    val sellLog = ArrayDeque<SellEntry>()
+
+    /** Product barcodes, one after another until the owner goes back. */
+    private val barcodeScanner = registerForActivityResult(ScanContract()) { result ->
+        val code = result.contents?.trim().orEmpty()
+        if (code.isEmpty()) return@registerForActivityResult
+        sendToPos("barcode", listOf(code))
+        scanBarcode()
+    }
+
+    private val micPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { redraw() }
+
     private val smsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             redraw()
@@ -101,6 +127,9 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
+        // The notice found earlier, unless that version has been installed since.
+        update = prefs.savedUpdate
+            ?.takeIf { Updater.compareVersions(it.version, BuildConfig.VERSION_NAME) > 0 }
         pill = findViewById(R.id.pill)
         nav = findViewById(R.id.nav)
 
@@ -123,10 +152,17 @@ class MainActivity : AppCompatActivity() {
         } else {
             current = savedInstanceState.getString(KEY_TAB, TAG_HOME)
         }
+        // A window restored by an older version of the app has no Sell screen yet.
+        if (supportFragmentManager.findFragmentByTag(TAG_SELL) == null) {
+            supportFragmentManager.beginTransaction()
+                .add(R.id.content, SellScreen(), TAG_SELL)
+                .commitNow()
+        }
         show(current)
         nav.setOnItemSelectedListener { item ->
             show(
                 when (item.itemId) {
+                    R.id.nav_sell -> TAG_SELL
                     R.id.nav_dial -> TAG_DIAL
                     R.id.nav_messages -> TAG_MESSAGES
                     R.id.nav_settings -> TAG_SETTINGS
@@ -148,6 +184,7 @@ class MainActivity : AppCompatActivity() {
         // The background link (codes to dial, waiting SMS) runs whenever the phone is paired.
         BridgeService.start(this)
         main.post(poll)
+        checkForUpdate(manual = false)
     }
 
     override fun onPause() {
@@ -158,6 +195,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         worker.shutdownNow()
+        updates.shutdownNow()
     }
 
     // ───────── navigation ─────────
@@ -171,6 +209,10 @@ class MainActivity : AppCompatActivity() {
             if (t == tag) tx.show(fragment) else tx.hide(fragment)
         }
         tx.commitNow()
+    }
+
+    fun showHome() {
+        nav.selectedItemId = R.id.nav_home
     }
 
     /** Redraws the header and the screen that is open. */
@@ -241,6 +283,39 @@ class MainActivity : AppCompatActivity() {
                 .setBeepEnabled(false)
                 .setOrientationLocked(true),
         )
+    }
+
+    // ───────── help at the counter: barcode and voice ─────────
+
+    fun scanBarcode() {
+        barcodeScanner.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES)
+                .setPrompt(getString(R.string.sell_scan_prompt))
+                .setBeepEnabled(true)
+                .setOrientationLocked(true),
+        )
+    }
+
+    fun micAllowed(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun requestMic() = micPermission.launch(Manifest.permission.RECORD_AUDIO)
+
+    /** Sends a barcode or spoken words to the sale screen on the computer. */
+    fun sendToPos(kind: String, texts: List<String>) {
+        val first = texts.firstOrNull() ?: return
+        val pairing = prefs.pairing
+        worker.execute {
+            val ok = pairing != null && BridgeClient.sendPos(pairing, kind, texts)
+            main.post {
+                sellLog.addFirst(SellEntry(first, ok))
+                while (sellLog.size > SELL_LOG_MAX) sellLog.removeLast()
+                if (!ok) toast(R.string.sell_send_failed)
+                redraw()
+            }
+        }
     }
 
     fun clearScanned() {
@@ -451,6 +526,85 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ───────── updates of this app ─────────
+
+    /**
+     * Asks GitHub for a newer version: by itself at most once a day when the app is opened,
+     * or at once when the owner asks. Without internet nothing happens.
+     */
+    fun checkForUpdate(manual: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!manual && now - prefs.updateCheckedAt < UPDATE_CHECK_EVERY_MS) return
+        if (manual) toast(R.string.update_checking)
+        updates.execute {
+            val result = Updater.check(BuildConfig.VERSION_NAME)
+            main.post {
+                when (result) {
+                    is Updater.Result.Found -> {
+                        update = result.update
+                        prefs.savedUpdate = result.update
+                        prefs.updateCheckedAt = now
+                        if (manual) {
+                            Toast.makeText(
+                                this,
+                                getString(R.string.update_found, num(result.update.version)),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                    Updater.Result.UpToDate -> {
+                        update = null
+                        prefs.savedUpdate = null
+                        prefs.updateCheckedAt = now
+                        if (manual) toast(R.string.update_none)
+                    }
+                    // Not noted as checked: it is tried again the next time the app is opened.
+                    Updater.Result.Failed -> if (manual) toast(R.string.update_check_failed)
+                }
+                redraw()
+            }
+        }
+    }
+
+    /** Downloads the newer version and hands it to Android's installer. */
+    fun installUpdate() {
+        val wanted = update ?: return
+        if (updateProgress != null) return
+        updateProgress = 0
+        redraw()
+        updates.execute {
+            val file = Updater.download(wanted, File(cacheDir, "updates")) { percent ->
+                main.post {
+                    updateProgress = percent
+                    redraw()
+                }
+            }
+            main.post {
+                updateProgress = null
+                redraw()
+                if (file == null) toast(R.string.update_failed) else openInstaller(file)
+            }
+        }
+    }
+
+    private fun openInstaller(apk: File) {
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(
+                        FileProvider.getUriForFile(this, "$packageName.files", apk),
+                        "application/vnd.android.package-archive",
+                    )
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            toast(R.string.update_install_hint)
+        } catch (e: ActivityNotFoundException) {
+            toast(R.string.update_install_failed)
+        } catch (e: IllegalArgumentException) {
+            toast(R.string.update_install_failed)
+        }
+    }
+
     // ───────── small helpers ─────────
 
     fun time(ms: Long): CharSequence =
@@ -478,12 +632,15 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val POLL_MS = 4000L
+        const val UPDATE_CHECK_EVERY_MS = 24L * 60 * 60 * 1000
         const val BANGLA_DIGITS = "০১২৩৪৫৬৭৮৯"
         const val KEY_TAB = "tab"
         const val TAG_HOME = "home"
+        const val TAG_SELL = "sell"
+        const val SELL_LOG_MAX = 6
         const val TAG_DIAL = "dial"
         const val TAG_MESSAGES = "messages"
         const val TAG_SETTINGS = "settings"
-        val TAGS = listOf(TAG_HOME, TAG_DIAL, TAG_MESSAGES, TAG_SETTINGS)
+        val TAGS = listOf(TAG_HOME, TAG_SELL, TAG_DIAL, TAG_MESSAGES, TAG_SETTINGS)
     }
 }

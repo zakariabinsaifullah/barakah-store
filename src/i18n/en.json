@@ -151,7 +151,11 @@
     "tube": "tube",
     "carton": "carton",
     "ml": "ml",
-    "gm": "gm"
+    "gm": "gm",
+    "kg": "kg",
+    "litre": "litre",
+    "sack": "sack",
+    "dozen": "dozen"
   },
   "term": {
     "todayAlerts": "Today's alerts",
@@ -397,7 +401,12 @@
     "activateBody": "The product will show in lists again.",
     "allCategories": "All categories",
     "useFor": "Used for",
-    "useForHint": "e.g. fever, pain"
+    "useForHint": "e.g. fever, pain",
+    "loosePricePer": "Price for one {{unit}} (optional)",
+    "loosePriceHint": "Leave empty to use the {{pack}} price divided by its pieces.",
+    "loosePrice": "Single-piece price",
+    "measuredHint": "For goods sold by weight: small unit gm, pack kg. The price is per kg; at the counter type 1.5 for one and a half kg, or switch to gm and type 250.",
+    "barcodeHint": "Click here and scan the product with a barcode scanner, or type the code."
   },
   "stock": {
     "addOpening": "Add opening stock",
@@ -502,7 +511,12 @@
     "paidStale": "The total changed after \"paid\" was typed.",
     "paidFollowTotal": "Make paid equal to the total",
     "paidCheckTitle": "Check the paid amount",
-    "paidCheckBody": "The total changed after \"paid\" was typed. Total {{total}}, paid {{paid}}, so {{due}} will be saved as due. Is that right?"
+    "paidCheckBody": "The total changed after \"paid\" was typed. Total {{total}}, paid {{paid}}, so {{due}} will be saved as due. Is that right?",
+    "badQty": "Type a usable amount, for example 2 or 1.5",
+    "byMoney": "৳ money",
+    "phoneBarcode": "From the phone: {{name}}",
+    "phoneBarcodeUnknown": "No product has the barcode {{code}}",
+    "phoneVoice": "Heard on the phone: {{text}}"
   },
   "sales": {
     "rangeToday": "Today",
@@ -1549,5 +1563,15 @@
     "scan": "Scan",
     "enlarge": "Show it larger",
     "help": "In the Barakah Helper app, press \"Scan a QR code\" on the Dial screen and scan this. The number comes to the phone: open the dialler or copy it. Works even without Wi-Fi."
+  },
+  "quick": {
+    "edit": "Arrange the quick buttons",
+    "help": "Up to {{count}} buttons. They fill themselves with what sells most; pin a product to keep it, or take one off.",
+    "empty": "Quick buttons",
+    "none": "No buttons yet. They appear by themselves after some sales, or add a product below.",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "remove": "Take off",
+    "add": "Add a product"
   }
 }

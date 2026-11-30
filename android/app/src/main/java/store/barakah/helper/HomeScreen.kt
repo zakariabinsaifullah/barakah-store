@@ -14,6 +14,7 @@ class HomeScreen : Screen(R.layout.fragment_home) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         view.findViewById<View>(R.id.home_scan).setOnClickListener { host.scanQr() }
         view.findViewById<View>(R.id.send_test).setOnClickListener { host.sendTest() }
+        view.findViewById<View>(R.id.update_now).setOnClickListener { host.installUpdate() }
     }
 
     override fun refresh() {
@@ -21,6 +22,26 @@ class HomeScreen : Screen(R.layout.fragment_home) {
         val ctx = requireContext()
         val paired = host.prefs.pairing != null
         val hello = host.hello
+
+        // A newer version of the app
+        val update = host.update
+        v.findViewById<View>(R.id.update_card).visibility =
+            if (update == null) View.GONE else View.VISIBLE
+        if (update != null) {
+            v.findViewById<TextView>(R.id.update_title).text =
+                getString(R.string.update_title, host.num(update.version))
+            v.findViewById<TextView>(R.id.update_text).text =
+                getString(R.string.update_text, host.num(BuildConfig.VERSION_NAME))
+            val progress = host.updateProgress
+            v.findViewById<MaterialButton>(R.id.update_now).apply {
+                isEnabled = progress == null
+                text = when {
+                    progress == null -> getString(R.string.update_now)
+                    progress < 0 -> getString(R.string.update_downloading_plain)
+                    else -> getString(R.string.update_downloading, host.num(progress))
+                }
+            }
+        }
 
         // Connection card
         val (title, text, tone) = when {

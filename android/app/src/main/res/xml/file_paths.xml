@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only folder the installer is ever shown: a downloaded update of this app. -->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+</paths>

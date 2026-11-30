@@ -1,3 +1,4 @@
+import { spokenProduct } from '@/domain/voice';
 import { describe, expect, it } from 'vitest';
 import { compareHlc, formatHlc, Hlc, parseHlc } from '@/domain/hlc';
 import { newId } from '@/domain/ids';
@@ -296,5 +297,15 @@ describe('settings and translations', () => {
     expect(keys(bn).sort()).toEqual(keys(en).sort());
     const empty = [...keys(bn), ...keys(en)].length === 0;
     expect(empty).toBe(false);
+  });
+});
+
+describe('spoken words for the product search', () => {
+  it('keeps the product and drops numbers, units and filler', () => {
+    expect(spokenProduct('নাপা দুই পাতা দাও')).toBe('নাপা');
+    expect(spokenProduct('মসুর ডাল দেড় কেজি')).toBe('মসুর ডাল');
+    expect(spokenProduct('Napa Extra 2 strips please')).toBe('napa extra');
+    expect(spokenProduct('সয়াবিন তেল ৫০০ মিলি।')).toBe('সয়াবিন তেল');
+    expect(spokenProduct('দুই পাতা দাও')).toBe('');
   });
 });

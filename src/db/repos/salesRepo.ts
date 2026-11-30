@@ -4,12 +4,13 @@
  */
 import type { Db, SqlValue } from '@/db/client';
 import type { BatchStockRow, PaymentMethod, SaleItemRow, SaleRow } from '@/db/schema';
-import { computeTotals, priceSplits, type PricedSplit } from '@/domain/cart';
+import { computeTotals, priceSplits, type PricedSplit, qtyForAmount } from '@/domain/cart';
 import { toDhakaIso, type Ymd } from '@/domain/dates';
 import { planLine } from '@/domain/fefo';
 import { derivedId } from '@/domain/ids';
 import { formatInvoiceNo } from '@/domain/invoiceNo';
 import { mulDiv } from '@/domain/money';
+import { MEASURED_UNITS } from '@/domain/qty';
 import { likePattern } from '@/domain/search';
 import { type RepoCtx, serial, SyncBatch } from './base';
 import { getCustomer } from './customersRepo';
@@ -25,6 +26,12 @@ export interface SaleLineInput {
   batchId?: string | null;
   /** Paisa off this line. */
   lineDiscount?: number;
+  /**
+   * "Sold by money" for goods kept by weight or volume: the paisa the customer pays for this
+   * line. The quantity is worked out from it here (`qty` is then ignored) and the line is
+   * charged exactly this.
+   */
+  amount?: number | null;
 }
 
 export interface SaleInput {
@@ -110,24 +117,45 @@ async function createSaleNow(
   const stock = new Map<string, BatchStockRow[]>();
   const priced: { productId: string; split: PricedSplit }[] = [];
   for (const line of input.lines) {
-    if (!Number.isInteger(line.qty) || line.qty <= 0) throw new RepoError('badQty');
     const product = await getProduct(ctx.db, line.productId);
     if (!product || !product.is_active) throw new RepoError('notFound');
-    if (!product.allow_loose_sale && line.qty % product.units_per_pack !== 0) {
-      throw new RepoError('packOnly');
-    }
     let batches = stock.get(product.id);
     if (!batches) {
       batches = await listBatches(ctx.db, product.id);
       stock.set(product.id, batches);
     }
-    const plan = planLine(batches, line.qty, today, {
-      batchId: line.batchId,
-      allowExpired: input.allowExpired,
-    });
+    const options = { batchId: line.batchId, allowExpired: input.allowExpired };
+
+    let qty = line.qty;
+    const amount = line.amount ?? null;
+    if (amount !== null) {
+      // Sold by money: the weight is worked out here from the price of the batch in use.
+      if (!Number.isSafeInteger(amount) || amount <= 0) throw new RepoError('badAmount');
+      if (!MEASURED_UNITS.includes(product.base_unit)) throw new RepoError('badQty');
+      const first = planLine(batches, 1, today, options);
+      if (first.error) throw new RepoError(first.error);
+      const batchInUse = first.splits[0]?.batch;
+      qty = batchInUse
+        ? qtyForAmount(amount, {
+            mrpPerPack: batchInUse.mrp_per_pack,
+            unitsPerPack: batchInUse.units_per_pack,
+            measured: true,
+          })
+        : 0;
+    }
+    if (!Number.isInteger(qty) || qty <= 0) throw new RepoError('badQty');
+    if (!product.allow_loose_sale && qty % product.units_per_pack !== 0) {
+      throw new RepoError('packOnly');
+    }
+    const plan = planLine(batches, qty, today, options);
     if (plan.error) throw new RepoError(plan.error);
     if (plan.shortfall > 0 && !input.allowOversell) throw new RepoError('insufficientStock');
-    for (const split of priceSplits(plan.splits, line.lineDiscount ?? 0)) {
+    for (const split of priceSplits(
+      plan.splits,
+      line.lineDiscount ?? 0,
+      product.loose_price,
+      amount,
+    )) {
       priced.push({ productId: product.id, split });
     }
     // The same product may be on two lines: the second one sees what the first one took.
