@@ -290,7 +290,8 @@ class MainActivity : AppCompatActivity() {
     fun scanBarcode() {
         barcodeScanner.launch(
             ScanOptions()
-                .setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES)
+                // Printed barcodes, and the shop's own QR labels made on the computer.
+                .setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES + ScanOptions.QR_CODE)
                 .setPrompt(getString(R.string.sell_scan_prompt))
                 .setBeepEnabled(true)
                 .setOrientationLocked(true),

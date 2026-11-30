@@ -2,10 +2,11 @@
 import type { Db, SqlValue } from '@/db/client';
 import type { BatchStockRow, MovementType, ProductKind, ProductRow } from '@/db/schema';
 import { addDays, isValidYmd, toDhakaIso, type Ymd } from '@/domain/dates';
+import { productIdFromCode } from '@/domain/productCode';
 import { buildSearchText, likePattern, normaliseSearch } from '@/domain/search';
 import { type RepoCtx, SyncBatch } from './base';
 import { RepoError } from './errors';
-import { ensureSearchKeys, soundLike, soundsLike } from './searchRepo';
+import { consonantsLike, ensureSearchKeys, soundLike, soundsLike } from './searchRepo';
 
 export interface ProductInput {
   kind: ProductKind;
@@ -91,24 +92,50 @@ export async function listProducts(
   }
   const term = opts.search ? normaliseSearch(opts.search) : '';
   if (term) {
-    const like = likePattern(term);
-    // Exact text first; the sound match lets Bangla typing find English names and the reverse.
+    // Exact text first; the sound matches let Bangla typing find English names and the reverse.
     await ensureSearchKeys(db);
-    sql += ` AND (p.search_text LIKE ? ESCAPE '\\' OR c.search_text LIKE ? ESCAPE '\\'
-      OR ${soundsLike('p.id')} OR ${soundsLike('c.id')})`;
-    params.push(like, like, soundLike(term), soundLike(term));
-    // Best matches first: name starts with the term, then any word starts with it, then the rest.
-    sql += ` ORDER BY CASE
-        WHEN p.search_text LIKE ? ESCAPE '\\' THEN 0
-        WHEN p.search_text LIKE ? ESCAPE '\\' THEN 1
-        ELSE 2 END, p.name COLLATE NOCASE`;
-    params.push(like.slice(1), `% ${like.slice(1)}`);
+    const match = productMatch(term);
+    sql += ` AND ${match.sql}`;
+    params.push(...match.params);
+    sql += ` ORDER BY ${match.rank}, p.name COLLATE NOCASE`;
+    params.push(...match.rankParams);
   } else {
     sql += ' ORDER BY p.name COLLATE NOCASE';
   }
   sql += ' LIMIT ?';
   params.push(opts.limit ?? 5000);
   return db.query<ProductListRow>(sql, params);
+}
+
+/**
+ * Which products a typed (or spoken) term finds, in either script, and how well. Ranks:
+ * 0 name starts with it, 1 a word starts with it, 2 other text or sounds-like match,
+ * 3 only the consonants match, word for word (an English name said in Bangla, "হুইল" →
+ * "Wheel"), 4 the consonants only start the words.
+ */
+function productMatch(term: string) {
+  const like = likePattern(term);
+  const close = `(p.search_text LIKE ? ESCAPE '\\' OR c.search_text LIKE ? ESCAPE '\\'
+    OR ${soundsLike('p.id')} OR ${soundsLike('c.id')})`;
+  const closeParams: SqlValue[] = [like, like, soundLike(term), soundLike(term)];
+  const loose = consonantsLike('p.id', term);
+  const word = consonantsLike('p.id', term, true);
+  return {
+    sql: `(${close} OR ${loose.sql})`,
+    params: [...closeParams, ...loose.params],
+    rank: `CASE
+        WHEN p.search_text LIKE ? ESCAPE '\\' THEN 0
+        WHEN p.search_text LIKE ? ESCAPE '\\' THEN 1
+        WHEN ${close} THEN 2
+        WHEN ${word.sql} THEN 3
+        ELSE 4 END`,
+    rankParams: [
+      like.slice(1),
+      `% ${like.slice(1)}`,
+      ...closeParams,
+      ...word.params,
+    ] as SqlValue[],
+  };
 }
 
 /** How many products the dropdown on the sale and purchase screens lists without typing. */
@@ -137,19 +164,13 @@ export async function searchProducts(
 ): Promise<ProductListRow[]> {
   const term = normaliseSearch(search);
   if (!term) return [];
-  const like = likePattern(term);
   await ensureSearchKeys(db);
+  const match = productMatch(term);
   return db.query<ProductListRow>(
-    `${SELECT_SQL} AND p.is_active = 1
-       AND (p.search_text LIKE ? ESCAPE '\\' OR c.search_text LIKE ? ESCAPE '\\'
-         OR ${soundsLike('p.id')} OR ${soundsLike('c.id')})
-     ORDER BY CASE
-        WHEN p.search_text LIKE ? ESCAPE '\\' THEN 0
-        WHEN p.search_text LIKE ? ESCAPE '\\' THEN 1
-        ELSE 2 END,
-       COALESCE(s.qty, 0) <= 0, p.name COLLATE NOCASE
+    `${SELECT_SQL} AND p.is_active = 1 AND ${match.sql}
+     ORDER BY ${match.rank}, COALESCE(s.qty, 0) <= 0, p.name COLLATE NOCASE
      LIMIT ?`,
-    [like, like, soundLike(term), soundLike(term), like.slice(1), `% ${like.slice(1)}`, limit],
+    [...match.params, ...match.rankParams, limit],
   );
 }
 
@@ -183,6 +204,15 @@ export async function getProduct(db: Db, id: string): Promise<ProductListRow | n
 export async function findByBarcode(db: Db, code: string): Promise<ProductListRow | null> {
   const text = code.trim();
   if (!text) return null;
+  // The shop's own QR label holds the product id.
+  const id = productIdFromCode(text);
+  if (id) {
+    const ids = await db.query<ProductListRow>(
+      `${SELECT_SQL} AND p.is_active = 1 AND p.id = ? LIMIT 1`,
+      [id],
+    );
+    return ids[0] ?? null;
+  }
   const rows = await db.query<ProductListRow>(
     `${SELECT_SQL} AND p.is_active = 1 AND p.barcode = ? LIMIT 2`,
     [text],

@@ -112,6 +112,28 @@ export function soundText(text: string): string {
 }
 
 /**
+ * A sound key with its vowels taken out as well: "hil" (Wheel) and "huil" (হুইল) are both
+ * "hl". English names said or typed in Bangla letters keep their consonants but not their
+ * vowels, so this is the match that lets "হুইল পাউডার" find "Wheel Washing Powder".
+ * Same as `SKELETON_SQL` applied to a stored `soundText`.
+ */
+const skeleton = (key: string): string => key.replace(/[iu]/g, '');
+
+/** SQL that turns a stored `soundText` column into its skeleton (see `skeleton`). */
+export const SKELETON_SQL = (column: string) => `replace(replace(${column}, 'i', ''), 'u', '')`;
+
+/**
+ * LIKE patterns for the loosest match: every word of the term, in any order, must start a
+ * word of the skeleton. Words of one consonant are too loose to count and are left out;
+ * null when nothing is left.
+ */
+export function skeletonPatterns(term: string, whole = false): string[] | null {
+  const words = [...new Set(soundKeys(term).map(skeleton))].filter((k) => k.length >= 2);
+  // `whole`: each word must be a whole word there (matched against the skeleton + ' ').
+  return words.length ? words.slice(0, 6).map((k) => (whole ? `% ${k} %` : `% ${k}%`)) : null;
+}
+
+/**
  * LIKE pattern for a typed term against `soundText`: its words must start a word there.
  * Null when the term is too short to be worth a loose match (one consonant matches everything).
  */

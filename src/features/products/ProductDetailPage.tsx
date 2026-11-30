@@ -26,6 +26,7 @@ import { withDigits } from '@/domain/digits';
 import { cn } from '@/lib/cn';
 import { ExpiryBadge } from './ExpiryBadge';
 import { ProductFormDialog } from './ProductForm';
+import { ProductQrButton } from './ProductQr';
 import { AdjustStockDialog, OpeningStockDialog, ReturnToCompanyDialog } from './StockDialogs';
 import { DeleteDialog } from '@/components/DeleteDialog';
 import { deleteProduct } from '@/db/repos/deleteRepo';
@@ -178,6 +179,7 @@ export function ProductDetailPage({ kind }: { kind: ProductKind }) {
         }
         actions={
           <>
+            <ProductQrButton product={product} />
             <Button variant="outline" onClick={() => setConfirmActive(true)}>
               {t(product.is_active ? 'common.deactivate' : 'common.activate')}
             </Button>

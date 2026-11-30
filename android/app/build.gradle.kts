@@ -25,8 +25,8 @@ android {
         // Android 8 and newer: covers nearly every phone still in use.
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         // The file handed to the shop: barakah-helper-0.1.0-release.apk
         setProperty("archivesBaseName", "barakah-helper-$versionName")
     }

@@ -1132,6 +1132,17 @@
     "withoutBackup": "Update without a backup",
     "failed": "The update could not be installed. Check the internet and try again. Your data and the current version are fine."
   },
+  "productQr": {
+    "button": "QR code",
+    "title": "{{name}} — QR code",
+    "hint": "Print the label and stick it on the product or its shelf. Scanning it with the phone helper app or a scanner puts the product in the cart on the sale screen.",
+    "printOne": "Print 1 label",
+    "printPage": "Print a full page ({{count}})",
+    "printList": "Print QR labels",
+    "printListBody": "QR labels for the {{count}} products in this list will print on A4 paper ({{pages}} pages). To print only some, search or filter the list first.",
+    "column": "QR",
+    "scanHint": "In the phone helper app tap \"Scan a barcode\" and scan this code. If the sale screen is open, the product goes into its cart."
+  },
   "phoneQr": {
     "open": "QR code",
     "call": "Call",

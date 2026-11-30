@@ -42,6 +42,11 @@ class Prefs(context: Context) {
             .putString(KEY_UPDATE_URL, value?.url)
             .apply()
 
+    /** Language the sell screen listens for: "bn-BD" (default) or "en-IN". */
+    var voiceLanguage: String
+        get() = store.getString(KEY_VOICE_LANG, null)?.takeIf { it in VOICE_LANGUAGES } ?: VOICE_BANGLA
+        set(value) = store.edit().putString(KEY_VOICE_LANG, value).apply()
+
     val sentCount: Long get() = store.getLong(KEY_SENT, 0)
     val lastSentAt: Long get() = store.getLong(KEY_LAST_SENT, 0)
 
@@ -80,9 +85,18 @@ class Prefs(context: Context) {
         const val KEY_SENT = "sent_count"
         const val KEY_LAST_SENT = "last_sent_at"
         const val KEY_RECENT = "recent_seen"
+        const val KEY_VOICE_LANG = "voice_language"
         const val RECENT_MAX = 8
     }
 }
 
 /** One SMS that arrived: who sent it and what the app did with it. */
 data class Seen(val at: Long, val sender: String, val decision: Decision)
+
+/** Bangla as spoken in Bangladesh. */
+const val VOICE_BANGLA = "bn-BD"
+
+/** English with a South Asian accent, which hears brand names said here best. */
+const val VOICE_ENGLISH = "en-IN"
+
+private val VOICE_LANGUAGES = setOf(VOICE_BANGLA, VOICE_ENGLISH)

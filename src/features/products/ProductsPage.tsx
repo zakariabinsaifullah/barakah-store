@@ -26,6 +26,7 @@ import { withDigits } from '@/domain/digits';
 import { cn } from '@/lib/cn';
 import { ExpiryBadge } from './ExpiryBadge';
 import { ProductFormDialog } from './ProductForm';
+import { PrintListQrButton, ProductQrPopover } from './ProductQr';
 
 const STOCK_FILTERS: [ProductFilter, string][] = [
   ['all', 'products.filterAll'],
@@ -199,6 +200,13 @@ export function ProductsPage({ kind }: { kind: ProductKind }) {
       align: 'right',
       render: (p) => <MoneyText paisa={p.mrp_per_pack} className="font-medium" />,
     },
+    {
+      key: 'qr',
+      header: t('productQr.column'),
+      width: '4rem',
+      align: 'right',
+      render: (p) => <ProductQrPopover product={p} />,
+    },
   ];
 
   const filtered = !!search || filter !== 'all' || !!companyId || !!category;
@@ -208,6 +216,7 @@ export function ProductsPage({ kind }: { kind: ProductKind }) {
         title={t(`nav.${kind}`)}
         actions={
           <>
+            <PrintListQrButton products={rows} />
             <Button variant="outline" onClick={() => navigate(`/stock-count?kind=${kind}`)}>
               <ClipboardCheck className="size-5" aria-hidden />
               {t('term.stockCount')}

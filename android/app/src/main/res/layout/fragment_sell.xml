@@ -59,8 +59,11 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/sell_scan"
                     android:layout_width="match_parent"
-                    android:layout_height="60dp"
+                    android:layout_height="64dp"
                     android:layout_marginTop="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    app:cornerRadius="16dp"
                     android:text="@string/sell_scan"
                     android:textAllCaps="false"
                     android:textSize="17sp"
@@ -97,18 +100,153 @@
                     android:textColor="@color/muted"
                     android:textSize="14sp" />
 
+                <!-- Which language the phone listens for. English brand names ("Wheel") are
+                     found either way; this is for whole names said in English. -->
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/sell_lang"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/sell_lang_bn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="@string/sell_lang_bn"
+                        android:textAllCaps="false"
+                        android:textSize="16sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/sell_lang_en"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="@string/sell_lang_en"
+                        android:textAllCaps="false"
+                        android:textSize="16sp" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- Not listening: one big button to start. -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/sell_talk"
                     android:layout_width="match_parent"
-                    android:layout_height="96dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="80dp"
+                    android:layout_marginTop="14dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="@string/sell_talk"
                     android:textAllCaps="false"
                     android:textSize="19sp"
                     app:backgroundTint="@color/brand_blue"
+                    app:cornerRadius="16dp"
                     app:icon="@drawable/ic_mic"
                     app:iconGravity="textStart"
+                    app:iconPadding="10dp"
                     app:iconSize="28dp" />
+
+                <!-- Listening: what is being heard, live, then cancel or send. -->
+                <LinearLayout
+                    android:id="@+id/sell_listening"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_live"
+                        android:minHeight="120dp"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="14dp">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <!-- Pulses, and grows with the voice, so it is clear the phone hears. -->
+                            <View
+                                android:id="@+id/sell_live_dot"
+                                android:layout_width="12dp"
+                                android:layout_height="12dp"
+                                android:background="@drawable/circle"
+                                android:backgroundTint="@color/bad" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="10dp"
+                                android:text="@string/sell_talk_listening"
+                                android:textColor="@color/brand_blue"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/sell_live_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="2dp"
+                            android:textColor="@color/ink"
+                            android:textColorHint="@color/muted"
+                            android:textSize="22sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sell_cancel"
+                            android:layout_width="0dp"
+                            android:layout_height="68dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="2"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:text="@string/sell_cancel"
+                            android:textAllCaps="false"
+                            android:textColor="@color/bad"
+                            android:textSize="17sp"
+                            app:backgroundTint="@color/bad_bg"
+                            app:cornerRadius="16dp"
+                            app:icon="@drawable/ic_close"
+                            app:iconGravity="textStart"
+                            app:iconTint="@color/bad" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sell_stop"
+                            android:layout_width="0dp"
+                            android:layout_height="68dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="3"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:text="@string/sell_stop"
+                            android:textAllCaps="false"
+                            android:textSize="18sp"
+                            app:backgroundTint="@color/ok"
+                            app:cornerRadius="16dp"
+                            app:icon="@drawable/ic_send"
+                            app:iconGravity="textStart"
+                            app:iconPadding="10dp"
+                            app:iconSize="22dp" />
+                    </LinearLayout>
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/sell_heard"

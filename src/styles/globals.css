@@ -218,4 +218,43 @@ button:not(:disabled) {
   .print-a5 {
     width: 100%;
   }
+  /* Product QR labels: 4 × 7 on A4 (186 × 273 mm inside the margins). Cut along the lines. */
+  .qr-sheet {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 38mm;
+  }
+  .qr-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 1.5mm;
+    border: 0.2mm dashed #999;
+    text-align: center;
+    line-height: 1.15;
+    break-inside: avoid;
+  }
+  .qr-label-code {
+    width: 22mm;
+    height: 22mm;
+    flex: none;
+  }
+  .qr-label-name {
+    margin-top: 1mm;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 8.5pt;
+    font-weight: 700;
+  }
+  .qr-label-sub {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 7.5pt;
+  }
 }

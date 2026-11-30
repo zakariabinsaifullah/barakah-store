@@ -1005,6 +1005,12 @@ Four ways to put an item in the cart with less typing. Built in this order, chea
 - The text goes to the PC over the phone bridge and fills the POS search box, which shows its usual sounds-like matches. The cashier picks with Enter.
 - Only if the trial is faster for the owner: quantity and unit words ("দুই পাতা", "দেড় কেজি", "আধা লিটার") are understood and filled in on the line.
 
+### 21.4a Voice and QR labels — added 2026-11-30 (owner's request)
+- **English names said in Bangla.** The phone hears "হুইল ওয়াশিং পাউডার" for "Wheel Washing Powder"; the vowels differ, so the sounds-like key missed it. Product search (sale screen, product lists, purchase screen) also matches on the consonants alone, each word in any order ("হুইল পাউডার", "পাউডার হুইল"). It ranks last, after exact and sounds-like matches, and whole-word matches before word starts.
+- **Language switch** in the helper app: "বাংলায় বলব" (bn-BD, default) or "ইংরেজিতে বলব" (en-IN), remembered on the phone.
+- **Tap, not hold:** "বলা শুরু করুন" starts; while listening, a live box (pulsing red dot that grows with the voice, the words as they are heard) above "বাতিল" (send nothing, left) and "পাঠান" (stop now and send, right; shows "পাঠাচ্ছি…" until the words come back). It also sends by itself when the person stops speaking. Android's speech service cannot pause. The microphone is switched off when the app leaves the screen.
+- **QR label for every product** (medicine and variety): holds `BKS-P:<product id>`, so it keeps working after a rename or a new barcode. Product page → "QR কোড" shows it and prints 1 label or a full A4 sheet (28); product lists → "QR লেবেল প্রিন্ট" prints one label per product listed (search/filter first to print fewer). A label shows the code, name, Bangla name and MRP. Each row of the medicine and variety tables has a QR button too: the code opens over the list, to scan from the screen or print one label. The helper app's scan button reads barcodes and QR; a 2D scanner at the PC works too. Found exactly like a barcode: straight into the cart.
+
 ### 21.5 Shared: phone → POS
 21.3 and 21.4 use one new channel of the phone bridge: `POST /b/<code>/api/pos` with `{ kind: "barcode" | "voice", text }`, collected by the PC like SMS are. It is only acted on while the POS screen is open; otherwise it is dropped.
 
@@ -1108,6 +1114,7 @@ A product list on the phone, selling from the phone, automatic adding without co
 | monthlyCosts | মাসিক খরচ | Monthly costs |
 | fixedCosts | স্থায়ী খরচ | Fixed costs |
 | deposit | জামানত | Security deposit |
+| productQr | QR কোড (পণ্যের QR লেবেল) | QR code (product QR label) |
 
 Rule of thumb: if a rural shopkeeper would say the English word (মেডিসিন, স্টক, রিপোর্ট, মেমো, ব্যাকআপ), write it in Bangla script; if a natural everyday Bangla word exists (বাকি, মেয়াদ, লাভ, খরচ, ছাড়, তাক), use it.
 

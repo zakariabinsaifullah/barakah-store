@@ -36,6 +36,7 @@ import { parseIntLoose, withDigits } from '@/domain/digits';
 import { isExpired, planLine } from '@/domain/fefo';
 import { formatTaka, mulDiv, paisaToInput, toPaisa } from '@/domain/money';
 import { MEASURED_UNITS, parseQty } from '@/domain/qty';
+import { productIdFromCode } from '@/domain/productCode';
 import { spokenProduct } from '@/domain/voice';
 import { cn } from '@/lib/cn';
 import { isDialogOpen } from '@/lib/dom';
@@ -267,7 +268,8 @@ export function PosPage() {
     const text = search;
     // A scanned barcode is one unbroken code: when it is exactly one product's barcode, that
     // product goes in, whatever else the search might have matched.
-    if (/^[0-9A-Za-z-]{6,}$/.test(text.trim())) {
+    // (The shop's own QR label is "BKS-P:" and the product id.)
+    if (/^[0-9A-Za-z-]{6,}$/.test(text.trim()) || productIdFromCode(text)) {
       const scanned = await findByBarcode(ctx.db, text);
       if (scanned) {
         await addProduct(scanned);
