@@ -13,8 +13,14 @@ const PAGE: Record<PaperSize, string> = {
 };
 
 /**
- * Renders `children` into the print-only area and opens the system print dialog once.
- * On screen the area is hidden; on paper it is the only thing shown (see globals.css).
+ * Renders `children` off screen, then copies the finished page into the print-only area and
+ * opens the system print dialog once. On screen the print area is hidden; on paper it is the
+ * only thing shown (see globals.css).
+ *
+ * Why a copy: the print command returns as soon as the dialog opens, not when printing ends.
+ * On macOS the pages are drawn afterwards, so if the content were removed when the caller
+ * closes its print view (`onDone`), the page came out blank. The copy stays in the print area
+ * until the next print replaces it.
  */
 export function PrintJob({
   size,
@@ -33,11 +39,15 @@ export function PrintJob({
   const done = useRef(onDone);
   done.current = onDone;
   const started = useRef(false);
+  const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ready || started.current) return;
-    // Give the browser a moment to lay out the print area before the dialog opens.
+    // Give React a moment to finish drawing the content before it is copied.
     const timer = window.setTimeout(() => {
+      const root = document.getElementById('print-root');
+      if (!root || !stage.current) return;
       started.current = true;
+      root.innerHTML = stage.current.innerHTML;
       invoke('print_page')
         .catch((e: unknown) => console.error(e))
         .finally(() => done.current());
@@ -45,13 +55,14 @@ export function PrintJob({
     return () => window.clearTimeout(timer);
   }, [ready]);
 
-  const root = document.getElementById('print-root');
-  if (!root) return null;
+  // The staging area is never shown, on screen or on paper; only its copy is printed.
   return createPortal(
-    <div className={size === '80mm' ? 'print-80' : 'print-a5'}>
-      <style>{PAGE[size]}</style>
-      {children}
+    <div ref={stage} hidden>
+      <div className={size === '80mm' ? 'print-80' : 'print-a5'}>
+        <style>{PAGE[size]}</style>
+        {children}
+      </div>
     </div>,
-    root,
+    document.body,
   );
 }

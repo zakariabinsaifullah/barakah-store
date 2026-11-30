@@ -548,3 +548,9 @@ Not built: editing a saved cost (remove it and add it again); a "fixed costs" li
 - Tested: 3 Android unit tests (version comparison, picking the newest APK from a release list, refusing a foreign address); the parser against the real release list from GitHub (throwaway test, removed); 14 Android unit tests in all, lint with no errors, signed release APK 0.3.0. In the emulator, with a copy built as version 0.0.9: the notice "নতুন সংস্করণ ০.১.০ আছে" appeared from the real GitHub check, "আপডেট করুন" downloaded the file in a few seconds and Android's installer opened, asking to allow installs from this app.
 - Not checked: the install itself finishing (the emulator copy was signed with the test key, so it could not be replaced by the release file); whether Play Protect blocks an update on the owner's phone.
 - Version numbers: the helper has its own (0.3.0 now). 0.2.0 was installed by the owner by hand and has no update check, so 0.3.0 must also be installed by hand once; notices work from then on.
+
+## Blank printouts on macOS (2026-11-30, found by the owner printing QR labels to PDF)
+- Cause: the print command returns as soon as the print dialog opens; macOS draws the pages afterwards. `PrintJob` called `onDone` on that return, the screen removed its print content, and the PDF came out blank. Affected every print on the Mac (labels, memo, statement, reports).
+- [x] Fix: `PrintJob` draws the content in a hidden staging area, copies the finished page into `#print-root` just before printing, and leaves the copy there until the next print replaces it.
+- Tested: the label sheet markup with the real built CSS prints correctly to PDF in Chrome (all 28 labels on A4); typecheck, lint, 123 Vitest tests, build.
+- Not checked: printing from the running Mac app after the fix (the app was locked with the owner's PIN); printing on Windows.
