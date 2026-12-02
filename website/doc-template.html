@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} — বারাকাহ স্টোর</title>
+  <meta name="description" content="{{blurb}}">
+  <meta name="theme-color" content="#faf8f3">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+  <link rel="preload" href="/fonts/hind-siliguri-bengali-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/main.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+</svg>
+<a class="skip" href="#content">মূল লেখায় যান</a>
+<header class="site-header light">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.png" alt="" width="40" height="40"><span>বারাকাহ স্টোর<small>BARAKAH STORE</small></span></a>
+    <nav class="nav" id="nav" aria-label="প্রধান মেনু">
+      <a href="/#features">ফিচার</a>
+      <a href="/#helper">হেল্পার অ্যাপ</a>
+      <a href="/#docs" class="active">গাইড</a>
+      <a href="/#faq">প্রশ্নোত্তর</a>
+    </nav>
+    <a class="btn btn-sm" href="/#download"><svg class="icon"><use href="#i-download"/></svg>ডাউনলোড</a>
+    <button class="menu-btn" aria-label="মেনু" aria-expanded="false" aria-controls="nav"><svg class="icon"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<section class="doc-hero">
+  <div class="wrap">
+    <div class="crumbs"><a href="/">প্রথম পাতা</a><span>›</span><a href="/#docs">গাইড</a><span>›</span><span>{{title}}</span></div>
+    <h1>{{title}}</h1>
+    <p>{{blurb}}</p>
+  </div>
+</section>
+<div class="wrap doc-layout">
+  <nav class="doc-nav" aria-label="সব গাইড"><h4>সব গাইড</h4>{{nav}}</nav>
+  <article class="prose" id="content">
+{{content}}
+    <div class="doc-foot"><span>কোথাও ভুল বা অস্পষ্ট লাগলে জানাবেন।</span><a href="{{source}}" target="_blank" rel="noopener">GitHub-এ এই গাইড ↗</a></div>
+  </article>
+  <aside class="doc-toc" aria-label="এই পাতায়"><h4>এই পাতায়</h4>{{toc}}</aside>
+</div>
+<footer class="footer">
+  <div class="wrap">
+    <div class="bottom" style="margin-top:0;border:0;padding-top:0"><span>© ২০২৬ বারাকাহ স্টোর</span><span><a href="/">প্রথম পাতা</a> · <a href="/#download">ডাউনলোড</a></span></div>
+  </div>
+</footer>
+</body>
+</html>

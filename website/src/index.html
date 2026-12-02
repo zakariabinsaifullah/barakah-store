@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>বারাকাহ স্টোর — দোকানের পুরো হিসাব, ইন্টারনেট ছাড়াই</title>
+  <meta name="description" content="ওষুধ ও ভ্যারাইটিজ দোকানের জন্য ফ্রি বাংলা সফটওয়্যার: বিক্রি, স্টক ও মেয়াদ, বাকি, মাল কেনা, ক্যাশ হিসাব, বিকাশ-নগদ, ফ্লেক্সিলোড, রিপোর্ট ও অটো ব্যাকআপ। ইন্টারনেট ছাড়াই চলে।">
+  <meta name="theme-color" content="#0c1a36">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="বারাকাহ স্টোর — দোকানের পুরো হিসাব, ইন্টারনেট ছাড়াই">
+  <meta property="og:description" content="ওষুধ ও ভ্যারাইটিজ দোকানের জন্য ফ্রি বাংলা সফটওয়্যার। উইন্ডোজ, ম্যাক ও লিনাক্স।">
+  <meta property="og:image" content="https://barakah-store.devzakaria.com/assets/icon.png">
+  <meta property="og:url" content="https://barakah-store.devzakaria.com/">
+  <link rel="preload" href="/fonts/hind-siliguri-bengali-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/noto-serif-bengali-bengali-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/main.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4M8 2v4M3 10h5"/><circle cx="16" cy="16" r="6"/><path d="M16 14v2l1 1"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62L18.3 9.38a1 1 0 0 0-.78-.38H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 4v16"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+  <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M2 2l20 20"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+  <symbol id="i-call" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.5 2.3a.6.6 0 0 1 1 0l2.6 5.4 5.9.9a.6.6 0 0 1 .3 1l-4.3 4.2 1 5.9a.6.6 0 0 1-.8.6L12 17.5l-5.3 2.8a.6.6 0 0 1-.8-.6l1-5.9-4.3-4.2a.6.6 0 0 1 .3-1l5.9-.9z"/></symbol>
+  <symbol id="o-windows" viewBox="0 0 24 24"><path d="M3 5.6 10.4 4.6v7H3zM11.3 4.5 21 3v8.6h-9.7zM3 12.4h7.4v7L3 18.4zM11.3 12.4H21V21l-9.7-1.4z"/></symbol>
+  <symbol id="o-apple" viewBox="0 0 24 24"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.97-3.46-1.07-1.57-2.74-1.78-3.33-1.8-1.42-.14-2.77.83-3.49.83-.72 0-1.83-.81-3-.79-1.55.02-2.97.9-3.77 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.87 2.3 1.15-.05 1.59-.75 2.98-.75 1.39 0 1.78.75 3 .72 1.24-.02 2.02-1.12 2.78-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.66zM14.1 5.86c.63-.77 1.06-1.84.94-2.9-.91.04-2.01.6-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.01.08 2.05-.51 2.69-1.27z"/></symbol>
+  <symbol id="o-linux" viewBox="0 0 24 24"><path d="M12 2c-2.3 0-3.8 1.9-3.8 4.6 0 1.4.4 2.3-.4 3.6-1 1.6-2.8 3.7-2.8 6.4 0 .7.1 1.3.4 1.8-.9.3-1.9.8-1.9 1.6 0 1.2 2.2 1.3 3.6 1.6 1.2.3 1.9.6 2.6.6.8 0 1.3-.5 2.1-.5h1.2c.8 0 1.3.5 2.1.5.7 0 1.4-.3 2.6-.6 1.4-.3 3.6-.4 3.6-1.6 0-.8-1-1.3-1.9-1.6.3-.5.4-1.1.4-1.8 0-2.7-1.8-4.8-2.8-6.4-.8-1.3-.4-2.2-.4-3.6C15.8 3.9 14.3 2 12 2zm-1.6 4.2c.5 0 .8.5.8 1.1 0 .3-.1.5-.2.7l-.6-.2c.1-.1.1-.3.1-.5 0-.3-.1-.5-.2-.5s-.2.2-.2.5v.2l-.5-.1c-.1-.2-.1-.4-.1-.6 0-.4.4-.6.9-.6zm3.2 0c.5 0 .9.3.9.7 0 .2 0 .4-.1.6l-.5.1v-.2c0-.3-.1-.5-.2-.5s-.2.2-.2.5c0 .2 0 .4.1.5l-.6.2c-.1-.2-.2-.4-.2-.7 0-.6.3-1.2.8-1.2zM12 8.6c.9 0 2 .6 2 .9 0 .4-1.1 1.2-2 1.2s-2-.8-2-1.2c0-.3 1.1-.9 2-.9zm-2.4 3.1c.6.5 1.5 1 2.4 1s1.8-.5 2.4-1c.9 1.4 1.9 3.1 1.9 5 0 .5-.1 1-.3 1.4-.4-.3-.9-.4-1.3-.3-.2-1.2-.6-2-.6-2s.1 1.1-.1 2.3c-.6.3-1.3.5-2 .5s-1.4-.2-2-.5c-.2-1.2-.1-2.3-.1-2.3s-.4.8-.6 2c-.4-.1-.9 0-1.3.3-.2-.4-.3-.9-.3-1.4 0-1.9 1-3.6 1.9-5z"/></symbol>
+  <symbol id="o-android" viewBox="0 0 24 24"><path d="M17.6 9.48l1.84-3.18a.4.4 0 0 0-.69-.4l-1.86 3.22a11.4 11.4 0 0 0-9.78 0L5.25 5.9a.4.4 0 0 0-.69.4L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></symbol>
+  <symbol id="o-github" viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></symbol>
+</svg>
+
+<a class="skip" href="#main">মূল লেখায় যান</a>
+
+<header class="site-header" id="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="বারাকাহ স্টোর — প্রথম পাতা">
+      <img src="/assets/icon.png" alt="" width="40" height="40">
+      <span>বারাকাহ স্টোর<small>BARAKAH STORE</small></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="প্রধান মেনু">
+      <a href="#features">ফিচার</a>
+      <a href="#selling">দ্রুত বিক্রি</a>
+      <a href="#mobile">বিকাশ ও রিচার্জ</a>
+      <a href="#helper">হেল্পার অ্যাপ</a>
+      <a href="#docs">গাইড</a>
+      <a href="#faq">প্রশ্নোত্তর</a>
+    </nav>
+    <a class="btn btn-gold btn-sm" href="#download"><svg class="icon"><use href="#i-download"/></svg>ডাউনলোড</a>
+    <button class="menu-btn" aria-label="মেনু" aria-expanded="false" aria-controls="nav"><svg class="icon"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+
+<main id="main">
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow reveal"><b>ফ্রি</b> ওষুধ ও ভ্যারাইটিজ দোকানের জন্য</span>
+      <h1 class="reveal d1">দোকানের পুরো হিসাব,<br><em>ইন্টারনেট ছাড়াই।</em></h1>
+      <p class="lead reveal d2">বিক্রি, স্টক ও মেয়াদ, কাস্টমারের বাকি, মাল কেনা, ক্যাশ, বিকাশ-নগদ আর ফ্লেক্সিলোড — সব এক জায়গায়, সহজ বাংলায়। গ্রামের ছোট দোকানের সাধারণ কম্পিউটারেও মসৃণভাবে চলে।</p>
+      <div class="hero-cta reveal d3">
+        <a class="btn btn-gold" href="#download" id="hero-dl"><svg class="icon"><use href="#i-download"/></svg><span>ফ্রি ডাউনলোড করুন</span></a>
+        <a class="btn btn-ghost" href="#features">সব ফিচার দেখুন <svg class="icon"><use href="#i-arrow"/></svg></a>
+      </div>
+      <p class="hero-meta reveal d3" id="hero-meta">উইন্ডোজ · ম্যাক · লিনাক্স · সাথে অ্যান্ড্রয়েড হেল্পার অ্যাপ</p>
+      <div class="hero-pills reveal d3">
+        <span><svg class="icon"><use href="#i-wifioff"/></svg>ইন্টারনেট ছাড়া চলে</span>
+        <span><svg class="icon"><use href="#i-gift"/></svg>কোনো মাসিক খরচ নেই</span>
+        <span><svg class="icon"><use href="#i-shield"/></svg>হিসাব থাকে নিজের কাছে</span>
+      </div>
+    </div>
+
+    <div class="mock-wrap reveal d2">
+      <div class="mock" id="mock">
+        <div class="mock-bar"><i></i><i></i><i></i><span>বারাকাহ স্টোর</span></div>
+        <div class="mock-body">
+          <div class="mock-side" role="tablist" aria-label="অ্যাপের পাতা">
+            <div class="logo"><img src="/assets/icon.png" alt="">বারাকাহ স্টোর</div>
+            <button role="tab" aria-selected="true" data-screen="dash"><svg class="icon"><use href="#i-grid"/></svg>ড্যাশবোর্ড</button>
+            <button role="tab" aria-selected="false" data-screen="pos"><svg class="icon"><use href="#i-cart"/></svg>বিক্রি</button>
+            <button role="tab" aria-selected="false" data-screen="due"><svg class="icon"><use href="#i-users"/></svg>বাকি</button>
+            <button role="tab" aria-selected="false" data-screen="report"><svg class="icon"><use href="#i-chart"/></svg>রিপোর্ট</button>
+            <span class="muted"><svg class="icon"><use href="#i-pill"/></svg>মেডিসিন</span>
+            <span class="muted"><svg class="icon"><use href="#i-package"/></svg>ভ্যারাইটিজ</span>
+            <span class="muted"><svg class="icon"><use href="#i-truck"/></svg>মাল কেনা</span>
+            <span class="muted"><svg class="icon"><use href="#i-cash"/></svg>ক্যাশ হিসাব</span>
+            <span class="muted"><svg class="icon"><use href="#i-wallet"/></svg>মোবাইল ব্যাংকিং</span>
+          </div>
+          <div class="mock-main">
+            <div class="mock-top"><b id="mock-title">ড্যাশবোর্ড</b><span>· মঙ্গলবার, ২ ডিসেম্বর</span><span class="chip"><svg class="icon" style="width:12px;height:12px"><use href="#i-check"/></svg>ব্যাকআপ হয়েছে</span><span class="chip blue">সিঙ্ক ✓</span></div>
+
+            <div class="screen on" data-screen="dash" role="tabpanel">
+              <div class="tiles">
+                <div class="mcard tile"><small>আজকের বিক্রি</small><b>৳<span class="count" data-to="12450">১২,৪৫০</span></b> <span class="up">▲ ১২%</span></div>
+                <div class="mcard tile"><small>আজকের লাভ</small><b>৳<span class="count" data-to="1820">১,৮২০</span></b></div>
+                <div class="mcard tile"><small>বাকি আদায়</small><b>৳<span class="count" data-to="2300">২,৩০০</span></b></div>
+              </div>
+              <div class="mh"><svg class="icon" style="width:15px;height:15px"><use href="#i-bell"/></svg>আজকের সতর্কতা</div>
+              <div class="alerts">
+                <div class="alert" style="--c:var(--red)"><svg class="icon"><use href="#i-alert"/></svg>২টি ব্যাচের মেয়াদ শেষ — স্টকে আছে<em>দেখুন</em></div>
+                <div class="alert" style="--c:var(--amber)"><svg class="icon"><use href="#i-calendar"/></svg>প্যারাসিটামল ৫০০ — ৭ দিনে মেয়াদ শেষ<em>দেখুন</em></div>
+                <div class="alert" style="--c:var(--amber)"><svg class="icon"><use href="#i-package"/></svg>৪টি পণ্যের স্টক কম<em>অর্ডার</em></div>
+                <div class="alert" style="--c:var(--blue)"><svg class="icon"><use href="#i-truck"/></svg>আজ এসআর আসবে — অর্ডার লিস্ট তৈরি<em>খুলুন</em></div>
+                <div class="alert" style="--c:var(--green)"><svg class="icon"><use href="#i-users"/></svg>৩ জন আজ বাকি দিবেন বলেছেন<em>হোয়াটসঅ্যাপ</em></div>
+              </div>
+            </div>
+
+            <div class="screen" data-screen="pos" role="tabpanel">
+              <div class="pos">
+                <div>
+                  <div class="search"><svg class="icon"><use href="#i-scan"/></svg><span id="typed"></span><span class="caret"></span></div>
+                  <div class="quick"><span><b>Alt+1</b>ডিম</span><span><b>Alt+2</b>মসুর ডাল</span><span><b>Alt+3</b>ওআরএস</span><span><b>Alt+4</b>সাবান</span></div>
+                  <div class="results">
+                    <div><span>প্যারাসিটামল ৫০০ মি.গ্রা. <small>ট্যাবলেট · র‍্যাক ক-২</small></span><small>স্টক ৪৮ পাতা</small><b>৳১২</b></div>
+                    <div><span>প্যারাসিটামল সিরাপ ৬০ মি.লি. <small>সিরাপ</small></span><small>স্টক ১৫</small><b>৳৪০</b></div>
+                  </div>
+                  <div class="cart" id="cart">
+                    <div class="row"><span>পণ্য</span><span>পরিমাণ</span><span>মোট</span></div>
+                    <div class="row"><span>ওমিপ্রাজল ২০ মি.গ্রা.</span><span>১ পাতা</span><span>৳৭০</span></div>
+                    <div class="row"><span>মসুর ডাল</span><span>৫০০ গ্রাম</span><span>৳৭০</span></div>
+                  </div>
+                </div>
+                <div class="mcard pay">
+                  <div class="line"><span>কাস্টমার</span><b>নগদ</b></div>
+                  <div class="line"><span>সাবটোটাল</span><span id="sub">৳১৪০</span></div>
+                  <div class="line"><span>ছাড়</span><span>৳০</span></div>
+                  <div class="line total"><span>মোট</span><span id="tot">৳১৪০</span></div>
+                  <div class="methods"><span class="on">ক্যাশ</span><span>বিকাশ</span><span>নগদ</span><span>রকেট</span></div>
+                  <div class="mbtn">সেভ করুন · Ctrl+S</div>
+                  <div class="mbtn alt">সেভ ও মেমো প্রিন্ট</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="screen" data-screen="due" role="tabpanel">
+              <div class="tiles" style="grid-template-columns:1fr 1fr">
+                <div class="mcard tile"><small>মোট বাকি</small><b>৳৩৮,৭২০</b></div>
+                <div class="mcard tile"><small>আজ দেওয়ার কথা</small><b>৩ জন</b></div>
+              </div>
+              <div class="mh">বাকি আছে এমন কাস্টমার</div>
+              <div class="tbl">
+                <div><span>নাম</span><span>গ্রাম</span><span>কবে দিবে</span><span class="num">বাকি</span></div>
+                <div><span>রহিম উদ্দিন <span style="color:var(--gold-deep)">★</span></span><span>চরপাড়া</span><span class="chip amber">আজ</span><span class="num">৳৪,২৫০</span></div>
+                <div><span>সালমা বেগম</span><span>নতুনহাট</span><span class="chip">শুক্রবার</span><span class="num">৳২,১৮০</span></div>
+                <div><span>আব্দুল করিম</span><span>পূর্বপাড়া</span><span class="chip red">পেরিয়েছে</span><span class="num">৳১,৯৫০</span></div>
+                <div><span>মোস্তফা কামাল</span><span>চরপাড়া</span><span class="wa">হোয়াটসঅ্যাপ ›</span><span class="num">৳৮৬০</span></div>
+                <div><span>নাসরিন আক্তার</span><span>বাজার</span><span class="wa">হোয়াটসঅ্যাপ ›</span><span class="num">৳৫২০</span></div>
+              </div>
+            </div>
+
+            <div class="screen" data-screen="report" role="tabpanel">
+              <div class="tiles">
+                <div class="mcard tile"><small>এই সপ্তাহের বিক্রি</small><b>৳৮১,৩০০</b></div>
+                <div class="mcard tile"><small>লাভ</small><b>৳১১,৯৪০</b></div>
+                <div class="mcard tile"><small>খরচ</small><b>৳২,১০০</b></div>
+              </div>
+              <div class="mh">দৈনিক বিক্রি</div>
+              <div class="mcard"><div class="bars" id="bars">
+                <span data-h="52" data-d="শনি"></span><span data-h="70" data-d="রবি"></span><span data-h="44" data-d="সোম"></span><span data-h="88" data-d="মঙ্গল"></span><span data-h="63" data-d="বুধ"></span><span data-h="76" data-d="বৃহঃ"></span><span class="gold" data-h="95" data-d="শুক্র"></span>
+              </div><div style="height:18px"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="float f1"><span class="ic"><svg class="icon"><use href="#i-calendar"/></svg></span><span><b>মেয়াদ সতর্কতা</b><small>৭ দিন আগেই জানিয়ে দেয়</small></span></div>
+      <div class="float f2"><span class="ic"><svg class="icon"><use href="#i-drive"/></svg></span><span><b>অটো ব্যাকআপ</b><small>গুগল ড্রাইভ ফোল্ডারে</small></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<section class="stats" aria-label="এক নজরে">
+  <div class="wrap">
+    <div class="stat"><span class="ic"><svg class="icon"><use href="#i-wifioff"/></svg></span><span><b>১০০% অফলাইন</b><span>ইন্টারনেট ছাড়াই প্রতিদিনের সব কাজ</span></span></div>
+    <div class="stat"><span class="ic"><svg class="icon"><use href="#i-gift"/></svg></span><span><b>৳০ খরচ</b><span>কোনো মাসিক চার্জ বা বিজ্ঞাপন নেই</span></span></div>
+    <div class="stat"><span class="ic"><svg class="icon"><use href="#i-gauge"/></svg></span><span><b>৪ GB RAM</b><span>পুরনো সাধারণ কম্পিউটারেও দ্রুত</span></span></div>
+    <div class="stat"><span class="ic"><svg class="icon"><use href="#i-lang"/></svg></span><span><b>পুরোটা বাংলায়</b><span>বাংলা-ইংরেজি দুই সংখ্যাই লেখা যায়</span></span></div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="kicker">সব ফিচার</span>
+      <h2>দোকান চালাতে যা যা লাগে, সব এক অ্যাপে</h2>
+      <p>খাতা-কলম আর মনে রাখার ঝামেলা শেষ। প্রতিটি কাজ দোকানদারের চোখে ভেবে বানানো — কম চাপ, কম টাইপ, ভুলের সুযোগ কম।</p>
+    </div>
+
+    <div class="filters reveal" role="group" aria-label="ফিচার বাছাই">
+      <button aria-pressed="true" data-f="all">সব <span>২৪</span></button>
+      <button aria-pressed="false" data-f="sell">বিক্রি <span>৬</span></button>
+      <button aria-pressed="false" data-f="stock">স্টক ও কেনা <span>৬</span></button>
+      <button aria-pressed="false" data-f="accounts">হিসাব <span>৫</span></button>
+      <button aria-pressed="false" data-f="mobile">মোবাইল সার্ভিস <span>৩</span></button>
+      <button aria-pressed="false" data-f="safety">নিরাপত্তা <span>৪</span></button>
+    </div>
+
+    <div class="features" id="feature-grid">
+      <article class="feature" data-cat="sell"><span class="ic"><svg class="icon"><use href="#i-cart"/></svg></span><h3>দ্রুত বিক্রি (POS)</h3><p>নামের দুই অক্ষর লিখলেই স্টক, মেয়াদ, র‍্যাক ও দাম দেখায়; Enter চাপলেই কার্টে। একসাথে ৫টি কার্ট হোল্ডে রাখা যায়।</p></article>
+      <article class="feature" data-cat="sell"><span class="ic"><svg class="icon"><use href="#i-zap"/></svg></span><h3>কুইক বাটন</h3><p>সবচেয়ে বেশি বিক্রি হওয়া ১০টি পণ্য এক ক্লিকে, বা <kbd>Alt+1</kbd> … <kbd>Alt+0</kbd> চেপে। পছন্দের পণ্য পিন করে রাখুন।</p></article>
+      <article class="feature" data-cat="sell"><span class="tag">নতুন</span><span class="ic"><svg class="icon"><use href="#i-scale"/></svg></span><h3>টাকায় বিক্রি</h3><p>“২০ টাকার ডাল দেন” — টাকা লিখলেই অ্যাপ ওজন হিসাব করে দেয়। গ্রাম, মি.লি. বা পিস, সব হিসাবেই।</p></article>
+      <article class="feature" data-cat="sell"><span class="ic"><svg class="icon"><use href="#i-qr"/></svg></span><h3>বারকোড ও কিউআর লেবেল</h3><p>প্রতিটি পণ্যের কিউআর লেবেল প্রিন্ট করুন (A4 শিটে ২৮টি)। স্ক্যান করলেই সোজা কার্টে — স্ক্যানার না থাকলে ফোনের ক্যামেরাই যথেষ্ট।</p></article>
+      <article class="feature" data-cat="sell"><span class="tag">নতুন</span><span class="ic"><svg class="icon"><use href="#i-mic"/></svg></span><h3>ভয়েস সার্চ</h3><p>ফোনে বাংলা বা ইংরেজিতে পণ্যের নাম বলুন, কম্পিউটারের সার্চে চলে আসবে। ইংরেজি নাম বাংলা উচ্চারণে বললেও খুঁজে পায়।</p></article>
+      <article class="feature" data-cat="sell"><span class="ic"><svg class="icon"><use href="#i-printer"/></svg></span><h3>বাংলায় মেমো প্রিন্ট</h3><p>৮০ মি.মি. থার্মাল বা A5 কাগজে সুন্দর বাংলা মেমো — আগের বাকি ও মোট বাকিসহ। ড্রাগ লাইসেন্স নম্বরও থাকে।</p></article>
+
+      <article class="feature" data-cat="stock"><span class="ic"><svg class="icon"><use href="#i-pill"/></svg></span><h3>মেডিসিন ও ভ্যারাইটিজ আলাদা</h3><p>ওষুধের জেনেরিক, স্ট্রেংথ, Rx; মুদি-কসমেটিকসের ক্যাটাগরি। “৫ পাতা ৩ পিস” — পাতা আর খুচরা পিস দুইভাবেই হিসাব।</p></article>
+      <article class="feature" data-cat="stock"><span class="ic"><svg class="icon"><use href="#i-calendar"/></svg></span><h3>ব্যাচ ও মেয়াদ</h3><p>প্রতিটি ব্যাচের মেয়াদ আলাদা রাখে। যেটার মেয়াদ আগে শেষ, সেটাই আগে বিক্রি হয় — মেয়াদোত্তীর্ণ ওষুধে লোকসান কমে।</p></article>
+      <article class="feature" data-cat="stock"><span class="ic"><svg class="icon"><use href="#i-bell"/></svg></span><h3>সতর্কতা ও নোটিফিকেশন</h3><p>মেয়াদ শেষ, ৭ ও ৩০ দিনে শেষ হবে, স্টক কম, এসআর আসার দিন, লাইসেন্স রিনিউ — প্রতিদিন সকালে একটি সংক্ষিপ্ত নোটিফিকেশন।</p></article>
+      <article class="feature" data-cat="stock"><span class="ic"><svg class="icon"><use href="#i-truck"/></svg></span><h3>মাল কেনা ও কোম্পানির পাওনা</h3><p>কোম্পানি, এসআর, মেমো নম্বর, ফ্রি পণ্য, ব্যাচ-মেয়াদসহ কেনা। কোম্পানির কাছে কত দেনা, কবে কত দিলেন — সব স্টেটমেন্টে।</p></article>
+      <article class="feature" data-cat="stock"><span class="ic"><svg class="icon"><use href="#i-clipboard"/></svg></span><h3>অর্ডার লিস্ট</h3><p>এসআর আসার দিন কম স্টকের পণ্যের তালিকা নিজে তৈরি হয়, কত আনতে হবে তাও বলে। প্রিন্ট বা হোয়াটসঅ্যাপে এসআরকে পাঠান।</p></article>
+      <article class="feature" data-cat="stock"><span class="ic"><svg class="icon"><use href="#i-scale"/></svg></span><h3>স্টক মিলান ও ওজনে বিক্রি</h3><p>র‍্যাক ধরে গুনে মিলিয়ে নিন, পার্থক্য কারণসহ লেখা থাকে। ৫০ কেজির বস্তা থেকে গ্রামে বিক্রি, খোলা তেল লিটারে।</p></article>
+
+      <article class="feature" data-cat="accounts"><span class="ic"><svg class="icon"><use href="#i-users"/></svg></span><h3>কাস্টমারের বাকি</h3><p>কে কত বাকি, কবে দিবে বলেছে, সীমা পেরিয়েছে কিনা। এক ক্লিকে ভদ্র ভাষায় হোয়াটসঅ্যাপ রিমাইন্ডার। ভিআইপি কাস্টমার আলাদা।</p></article>
+      <article class="feature" data-cat="accounts"><span class="ic"><svg class="icon"><use href="#i-cash"/></svg></span><h3>ক্যাশ হিসাব ও ক্যাশ মিলান</h3><p>দিনের শুরুর ক্যাশ থেকে শেষ ক্যাশ নিজে হিসাব হয়। ড্রয়ারের টাকা গুনে লিখলেই কত কম-বেশি দেখায়।</p></article>
+      <article class="feature" data-cat="accounts"><span class="ic"><svg class="icon"><use href="#i-receipt"/></svg></span><h3>দোকানের খরচ</h3><p>ভাড়া, বিদ্যুৎ বিল, কর্মচারীর বেতন, চা-নাস্তা — খরচ লিখে রাখুন, লাভ-ক্ষতির হিসাবে নিজে যোগ হয়।</p></article>
+      <article class="feature" data-cat="accounts"><span class="ic"><svg class="icon"><use href="#i-chart"/></svg></span><h3>রিপোর্ট</h3><p>দৈনিক-মাসিক বিক্রি, লাভ-ক্ষতি, স্টকের দাম, মেয়াদ, বাকির বয়স, বেশি ও কম বিক্রি পণ্য — বাংলায় প্রিন্ট বা CSV।</p></article>
+      <article class="feature" data-cat="accounts"><span class="ic"><svg class="icon"><use href="#i-scroll"/></svg></span><h3>লাইসেন্স রিনিউ</h3><p>ড্রাগ লাইসেন্স, ট্রেড লাইসেন্স — মেয়াদ শেষের আগেই মনে করিয়ে দেয়, যাতে জরিমানা না হয়।</p></article>
+
+      <article class="feature" data-cat="mobile"><span class="ic"><svg class="icon"><use href="#i-wallet"/></svg></span><h3>বিকাশ · নগদ · রকেট</h3><p>এজেন্ট ও পার্সোনাল অ্যাকাউন্ট — ক্যাশ ইন, ক্যাশ আউট, সেন্ড মানি, কমিশন, ফ্লোট কেনা। মোবাইল ব্যাংকিংয়ের ক্যাশ আলাদা ড্রয়ারে।</p></article>
+      <article class="feature" data-cat="mobile"><span class="ic"><svg class="icon"><use href="#i-signal"/></svg></span><h3>ফ্লেক্সিলোড</h3><p>নম্বর দেখেই অপারেটর চিনে নেয়। রিচার্জ, লোড কেনা, ব্যালেন্স মিলান আর কমিশনের হিসাব — ভুল নম্বরে পাঠানোর আগে সতর্ক করে।</p></article>
+      <article class="feature" data-cat="mobile"><span class="ic"><svg class="icon"><use href="#i-message"/></svg></span><h3>এসএমএস ইনবক্স</h3><p>বিকাশ-নগদের মেসেজ ফোন থেকে কম্পিউটারে চলে আসে, অ্যাপ টাকা-নম্বর পড়ে দেয়। আপনি দেখে সেভ না করা পর্যন্ত কিছুই হিসাবে ওঠে না।</p></article>
+
+      <article class="feature" data-cat="safety"><span class="ic"><svg class="icon"><use href="#i-drive"/></svg></span><h3>অটো ব্যাকআপ</h3><p>প্রতিদিন, প্রতি ১০০ বিক্রিতে আর বন্ধ করার সময় নিজে ব্যাকআপ — গুগল ড্রাইভ ফোল্ডারে বা পেনড্রাইভে। কম্পিউটার নষ্ট হলেও হিসাব হারাবে না।</p></article>
+      <article class="feature" data-cat="safety"><span class="ic"><svg class="icon"><use href="#i-refresh"/></svg></span><h3>দুই কম্পিউটারে সিঙ্ক</h3><p>দোকান আর বাসা — দুই জায়গায় একই হিসাব। নিজের ফ্রি গুগল Firebase অ্যাকাউন্টে, ইন্টারনেট এলে নিজে মিলে যায়।</p></article>
+      <article class="feature" data-cat="safety"><span class="ic"><svg class="icon"><use href="#i-lock"/></svg></span><h3>পিন লক</h3><p>পিন দিয়ে অ্যাপ বন্ধ রাখুন, যাতে আপনি না থাকলে কেউ হিসাব দেখতে বা বদলাতে না পারে।</p></article>
+      <article class="feature" data-cat="safety"><span class="ic"><svg class="icon"><use href="#i-undo"/></svg></span><h3>কিছুই হারায় না</h3><p>ভুল বিক্রি বাতিল করলে স্টক ও বাকি নিজে ঠিক হয়, কিন্তু রেকর্ড থেকে যায়। আপডেটের আগে অ্যাপ নিজে ব্যাকআপ নেয়।</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SELL BY MONEY ============ -->
+<section class="section" id="selling" style="background:var(--sand)">
+  <div class="wrap split">
+    <div class="reveal">
+      <span class="kicker">দ্রুত বিক্রি</span>
+      <h2 style="font-size:clamp(1.9rem,3.4vw,2.6rem)">“২০ টাকার ডাল দেন” — হিসাব অ্যাপ করবে</h2>
+      <p style="margin-top:16px;color:var(--muted);font-size:1.1rem">কাস্টমার টাকা বলে, পরিমাণ না। টাকা লিখুন, অ্যাপ নিজেই ওজন বা পিস বের করে দেবে। পাশের বক্সে নিজে চেষ্টা করুন — বাংলা বা ইংরেজি, যেকোনো সংখ্যায় লিখুন।</p>
+      <ul class="checks">
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>কাস্টমার কখনো কম পায় না</b><span>ওজনের পণ্যে পরের পুরো গ্রামে গোল করে, দাম ঠিক যত টাকা বলেছেন তত।</span></span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>বাংলা ও ইংরেজি সংখ্যা</b><span>“২০” বা “20” — যেভাবে অভ্যাস, সেভাবেই লিখুন। প্রতিটি ঘরে।</span></span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>কীবোর্ডেই সব</b><span><kbd>F2</kbd> নতুন বিক্রি, <kbd>Ctrl+S</kbd> সেভ, <kbd>F9</kbd> বাকি জমা।</span></span></li>
+      </ul>
+    </div>
+    <div class="demo reveal d1" id="money-demo">
+      <div class="demo-head"><h3>টাকায় বিক্রি — চেষ্টা করুন</h3><span class="chip blue">লাইভ ডেমো</span></div>
+      <div class="seg" role="group" aria-label="পণ্য বাছুন">
+        <button aria-pressed="true" data-name="মসুর ডাল" data-unit="g" data-price="140"><b>মসুর ডাল</b><small>৳১৪০ / কেজি</small></button>
+        <button aria-pressed="false" data-name="খোলা সয়াবিন তেল" data-unit="ml" data-price="185"><b>সয়াবিন তেল</b><small>৳১৮৫ / লিটার</small></button>
+        <button aria-pressed="false" data-name="ডিম" data-unit="pc" data-price="13"><b>ডিম</b><small>৳১৩ / পিস</small></button>
+      </div>
+      <label class="sr-only" for="amt">টাকার পরিমাণ</label>
+      <div class="money-in"><span>৳</span><input id="amt" inputmode="decimal" autocomplete="off" value="২০"></div>
+      <div class="quick-amt"><button data-v="১০">৳১০</button><button data-v="২০">৳২০</button><button data-v="50">৳50</button><button data-v="১০০">৳১০০</button></div>
+      <div class="result" aria-live="polite">
+        <div><small>পরিমাণ</small><b id="r-qty">১৪৩ গ্রাম</b></div>
+        <div><small>দাম</small><b id="r-price">৳২০.০০</b></div>
+        <p id="r-note">৳২০ ÷ ৳১৪০ প্রতি কেজি = ১৪২.৯ গ্রাম → পরের পুরো গ্রাম ১৪৩ গ্রাম।</p>
+      </div>
+      <p class="hint">অ্যাপে কার্টের লাইনে <b>৳</b> বাটন চাপলেই এই সুবিধা।</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ALERTS ============ -->
+<section class="section dark">
+  <div class="wrap split rev">
+    <div class="reveal">
+      <span class="kicker">মেয়াদ ও স্টক</span>
+      <h2 style="font-size:clamp(1.9rem,3.4vw,2.6rem)">মেয়াদ শেষের আগেই জানবেন, মাল শেষের আগেই আনবেন</h2>
+      <p style="margin-top:16px;color:rgb(230 236 247 / .72);font-size:1.1rem">সকালে অ্যাপ খুললেই ড্যাশবোর্ডে আজকের কাজের তালিকা। প্রতিটিতে ক্লিক করলে সোজা সেই পণ্য বা কাস্টমারে। অ্যাপ ছোট করে রাখলেও দিনে একবার নোটিফিকেশন দেয়।</p>
+      <ul class="checks">
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>আগে মেয়াদ, আগে বিক্রি</b><span>বিক্রির সময় যে ব্যাচের মেয়াদ আগে শেষ, সেটি নিজে বেছে নেয়।</span></span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>বিকল্প ওষুধ দেখায়</b><span>স্টক শেষ হলে একই জেনেরিকের অন্য কোম্পানির ওষুধ দেখায়।</span></span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>কোম্পানিতে ফেরত</b><span>মেয়াদোত্তীর্ণ মাল ফেরত বা বাদ দেওয়ার হিসাব আলাদা থাকে।</span></span></li>
+      </ul>
+    </div>
+    <div class="timeline">
+      <div class="tl reveal" style="--c:248 113 113"><span class="ic"><svg class="icon"><use href="#i-alert"/></svg></span><span><b>মেয়াদ শেষ হয়ে গেছে</b><small>স্টকে আছে — বিক্রি আটকানো যায়</small></span><span class="n">২</span></div>
+      <div class="tl reveal d1" style="--c:251 191 36"><span class="ic"><svg class="icon"><use href="#i-calendar"/></svg></span><span><b>৭ দিনের মধ্যে মেয়াদ শেষ</b><small>দিনের সংখ্যা সেটিংসে বদলানো যায়</small></span><span class="n">৫</span></div>
+      <div class="tl reveal d1" style="--c:96 165 250"><span class="ic"><svg class="icon"><use href="#i-calendar"/></svg></span><span><b>৩০ দিনের মধ্যে মেয়াদ শেষ</b><small>আগে বিক্রির চেষ্টা করুন</small></span><span class="n">১২</span></div>
+      <div class="tl reveal d2" style="--c:251 146 60"><span class="ic"><svg class="icon"><use href="#i-package"/></svg></span><span><b>স্টক কম / শেষ</b><small>অর্ডার লিস্টে নিজে যোগ হয়</small></span><span class="n">৪</span></div>
+      <div class="tl reveal d2" style="--c:74 222 128"><span class="ic"><svg class="icon"><use href="#i-users"/></svg></span><span><b>আজ বাকি দেওয়ার কথা</b><small>হোয়াটসঅ্যাপ বা কল — এক ক্লিকে</small></span><span class="n">৩</span></div>
+      <div class="tl reveal d3" style="--c:231 201 127"><span class="ic"><svg class="icon"><use href="#i-scroll"/></svg></span><span><b>লাইসেন্স রিনিউ</b><small>ড্রাগ ও ট্রেড লাইসেন্স</small></span><span class="n">১</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MOBILE SERVICES ============ -->
+<section class="section" id="mobile">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="kicker">মোবাইল সার্ভিস</span>
+      <h2>বিকাশ এজেন্ট আর ফ্লেক্সিলোডের হিসাবও এখানেই</h2>
+      <p>দোকানের ক্যাশ আর মোবাইল ব্যাংকিংয়ের ক্যাশ আলাদা থাকে, তবু এক জায়গায় দেখা যায় মোট কত।</p>
+    </div>
+    <div class="mfs-grid">
+      <div class="mfs reveal"><div class="logos"><span style="--c:#d6246e">বিকাশ</span><span style="--c:#ec1c24">নগদ</span><span style="--c:#8c3494">রকেট</span><span style="--c:#1d4e9e">উপায়</span></div><h3>মোবাইল ব্যাংকিং</h3><p>এজেন্ট ও পার্সোনাল দুই ধরনের অ্যাকাউন্ট।</p><ul><li>ক্যাশ ইন, ক্যাশ আউট, সেন্ড মানি</li><li>কমিশন — আনুমানিক বনাম আসল</li><li>ডিএসআর-এর কাছ থেকে ফ্লোট কেনা, বাকিতেও</li><li>ব্যালেন্স কম হলে সতর্কতা</li></ul></div>
+      <div class="mfs reveal d1"><div class="logos"><span style="--c:#1aa0db">গ্রামীণফোন</span><span style="--c:#e11b22">রবি</span><span style="--c:#c8102e">এয়ারটেল</span><span style="--c:#f26522">বাংলালিংক</span><span style="--c:#7cb342">টেলিটক</span></div><h3>ফ্লেক্সিলোড</h3><p>নম্বরের প্রথম তিন সংখ্যা দেখে অপারেটর চিনে নেয়।</p><ul><li>রিচার্জ, লোড কেনা, ব্যালেন্স মিলান</li><li>কমিশন থেকে লাভের হিসাব</li><li>আগের রিচার্জ দেখায় — ভুল নম্বরে সতর্ক</li><li>বাকিতে রিচার্জ কাস্টমারের বাকিতে যোগ</li></ul></div>
+      <div class="mfs reveal d2"><div class="logos"><span style="--c:#14274f">দোকান</span><span style="--c:#b98d33">মোবাইল</span><span style="--c:#15803d">মোট</span></div><h3>তিন ড্রয়ারের ক্যাশ</h3><p>কোন টাকা কার — কখনো গুলিয়ে যায় না।</p><ul><li>দোকানের ক্যাশ ও মোবাইল ব্যাংকিং ক্যাশ</li><li>এক ড্রয়ার থেকে অন্যটায় স্থানান্তর</li><li>দিন শেষে ক্যাশ মিলান</li><li>কাস্টমার অনুযায়ী দৈনিক সীমা সতর্কতা</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HELPER APP ============ -->
+<section class="section dark" id="helper">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="kicker">অ্যান্ড্রয়েড হেল্পার অ্যাপ · ঐচ্ছিক</span>
+      <h2>ফোন আর কম্পিউটার — একসাথে কাজ করে</h2>
+      <p>দোকানের ওয়াই-ফাই দিয়েই কথা বলে, ইন্টারনেটে কিছু পাঠায় না। এসএমএস আসে কম্পিউটারে, রিচার্জের কোড যায় ফোনে, ক্যামেরা হয় বারকোড স্ক্যানার।</p>
+    </div>
+    <div class="flow reveal">
+      <div class="phone">
+        <div class="phone-in">
+          <div class="app-title"><img src="/assets/icon.png" alt="">বারাকাহ হেল্পার</div>
+          <div class="status"><i></i>কম্পিউটারের সাথে যুক্ত</div>
+          <div class="sms"><b>bKash</b>Cash In Tk 2,000.00 to 01XXXXXXX45 successful. TrxID 9KX…</div>
+          <div class="sms otp"><b>bKash</b>Your verification code is ••••••</div>
+          <div class="btns"><span><svg class="icon"><use href="#i-scan"/></svg>স্ক্যান</span><span><svg class="icon"><use href="#i-mic"/></svg>বলুন</span></div>
+        </div>
+      </div>
+      <div class="wire" aria-hidden="true"><span class="packet"></span><span class="packet back"></span></div>
+      <div class="pc">
+        <h4><svg class="icon" style="width:16px;height:16px"><use href="#i-message"/></svg>এসএমএস ইনবক্স</h4>
+        <div class="in"><b>বিকাশ · ক্যাশ ইন · ৳২,০০০</b><small>নম্বর ০১XXXXXXX৪৫ · TrxID ধরা হয়েছে</small><div class="acts"><span>দেখে সেভ করুন</span><span class="alt">বাদ দিন</span></div></div>
+        <h4 style="margin-top:12px"><svg class="icon" style="width:16px;height:16px"><use href="#i-call"/></svg>ফোনে ডায়াল কোড পাঠানো হয়েছে</h4>
+        <div class="dial">*XXX*01XXXXXXX45*50# … পিন আপনি দিবেন</div>
+      </div>
+    </div>
+    <div class="rules">
+      <div class="rule reveal"><svg class="icon"><use href="#i-hand"/></svg><b>শেষ কাজটা আপনার</b><span>অ্যাপ নিজে কল করে না, টাকা পাঠায় না, পিন জানে না।</span></div>
+      <div class="rule reveal d1"><svg class="icon"><use href="#i-eyeoff"/></svg><b>OTP কখনো যায় না</b><span>গোপন কোড বা পিনের মেসেজ ফোন থেকে বের হয় না।</span></div>
+      <div class="rule reveal d2"><svg class="icon"><use href="#i-message"/></svg><b>শুধু দরকারি মেসেজ</b><span>বিকাশ-নগদ-রকেট ও অপারেটরের রিচার্জ মেসেজ; পরিবারের মেসেজ ফোনেই থাকে।</span></div>
+      <div class="rule reveal d3"><svg class="icon"><use href="#i-wifioff"/></svg><b>কম্পিউটার বন্ধ থাকলেও</b><span>মেসেজ ফোনে জমা থাকে, কম্পিউটার চালু হলে চলে যায়।</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BACKUP ============ -->
+<section class="section">
+  <div class="wrap split">
+    <div class="reveal">
+      <span class="kicker">ব্যাকআপ ও সিঙ্ক</span>
+      <h2 style="font-size:clamp(1.9rem,3.4vw,2.6rem)">আপনার হিসাব আপনার কাছে — আর নিরাপদ</h2>
+      <p style="margin-top:16px;color:var(--muted);font-size:1.1rem">সব হিসাব থাকে আপনার কম্পিউটারের একটি ফাইলে। অ্যাপ আনইনস্টল করলেও মুছে যায় না। কোনো সার্ভার নেই, কোনো টেলিমেট্রি নেই — আপডেট খোঁজা ছাড়া অ্যাপ ইন্টারনেটে কিছুই পাঠায় না।</p>
+      <ul class="checks">
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>নিজে থেকে ব্যাকআপ</b><span>শেষ ৩০টি ব্যাকআপ রাখে, পুরনোগুলো নিজে মুছে যায়।</span></span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>এক ক্লিকে ফিরিয়ে আনা</b><span>নতুন কম্পিউটারে ব্যাকআপ ফাইল দিলেই আগের সব হিসাব।</span></span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span><b>নিরাপদ আপডেট</b><span>আপনি বোতাম না চাপলে আপডেট হয় না; আগে ব্যাকআপ, পরে আপডেট।</span></span></li>
+      </ul>
+      <div class="hero-cta" style="margin-top:28px"><a class="btn btn-outline" href="/docs/backup/"><svg class="icon"><use href="#i-book"/></svg>ব্যাকআপ গাইড</a><a class="btn btn-outline" href="/docs/sync/"><svg class="icon"><use href="#i-refresh"/></svg>সিঙ্ক সেটআপ</a></div>
+    </div>
+    <div class="diagram reveal d1">
+      <div class="node"><span class="ic"><svg class="icon"><use href="#i-monitor"/></svg></span><span><b>দোকানের কম্পিউটার</b><small>barakahstore.db — সব হিসাব এখানে</small></span></div>
+      <div class="arrow">প্রতিদিন · প্রতি ১০০ বিক্রি · বন্ধ করার সময়</div>
+      <div class="node-row">
+        <div class="node gold"><span class="ic"><svg class="icon"><use href="#i-cloud"/></svg></span><span><b>গুগল ড্রাইভ</b><small>ইন্টারনেট এলে নিজে ওঠে</small></span></div>
+        <div class="node gold"><span class="ic"><svg class="icon"><use href="#i-drive"/></svg></span><span><b>পেনড্রাইভ</b><small>সপ্তাহে একবার, বাসায় রাখুন</small></span></div>
+      </div>
+      <div class="arrow">ঐচ্ছিক সিঙ্ক — নিজের ফ্রি Firebase</div>
+      <div class="node green"><span class="ic"><svg class="icon"><use href="#i-refresh"/></svg></span><span><b>বাসার কম্পিউটার</b><small>একই হিসাব, দুই জায়গায়; অফলাইনেও কাজ চলে</small></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW ============ -->
+<section class="section" style="background:var(--sand);padding-top:100px">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="kicker">শুরু করা সহজ</span>
+      <h2>১৫ মিনিটে দোকান চালু</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal" data-n="১"><h3>ডাউনলোড ও ইনস্টল</h3><p>ফাইলটি পেনড্রাইভে নিয়ে দোকানের কম্পিউটারে চালালেই হবে — ইন্টারনেট লাগে না।</p></div>
+      <div class="step reveal d1" data-n="২"><h3>দোকানের তথ্য দিন</h3><p>দোকানের নাম, ঠিকানা, মোবাইল আর ব্যাকআপের ফোল্ডার। চাইলে পিন।</p></div>
+      <div class="step reveal d2" data-n="৩"><h3>পণ্য যোগ করুন</h3><p>একটা একটা করে, অথবা Excel/CSV ফাইল থেকে একসাথে সব পণ্য ও কাস্টমার।</p></div>
+      <div class="step reveal d3" data-n="৪"><h3>বিক্রি শুরু</h3><p><kbd>F2</kbd> চাপুন, নাম লিখুন, Enter, সেভ। বাকি সব হিসাব অ্যাপ করবে।</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DOWNLOAD ============ -->
+<section class="section download" id="download">
+  <div class="wrap" style="position:relative">
+    <div class="section-head center reveal">
+      <span class="kicker">ডাউনলোড</span>
+      <h2>আপনার কম্পিউটারের জন্য বেছে নিন</h2>
+      <p>সম্পূর্ণ ফ্রি। ইনস্টলের পর অ্যাপের ভিতর থেকেই নতুন সংস্করণে আপডেট করা যায়।</p>
+      <div class="rel" id="rel-info"><span>সর্বশেষ সংস্করণ <b id="rel-ver">০.৭.১</b></span><span>·</span><span id="rel-date">৩০ নভেম্বর ২০২৬</span><span>·</span><a href="https://github.com/zakariabinsaifullah/barakah-store/releases" style="color:var(--gold)" target="_blank" rel="noopener">সব সংস্করণ ↗</a></div>
+    </div>
+
+    <div class="dl-grid">
+      <div class="dl reveal" data-os="windows">
+        <span class="badge">আপনার কম্পিউটারের জন্য</span>
+        <span class="os"><svg><use href="#o-windows"/></svg></span>
+        <h3>উইন্ডোজ</h3>
+        <p class="req">Windows 10 বা 11 (64-bit)</p>
+        <div class="files">
+          <a class="file" data-asset="_x64-offline-setup.exe" href="https://github.com/zakariabinsaifullah/barakah-store/releases/download/v0.7.1/Barakah.Store_0.7.1_x64-offline-setup.exe"><svg class="icon"><use href="#i-download"/></svg><span><b>অফলাইন ইনস্টলার</b><small>প্রথমবারের জন্য সেরা · <i data-size>২৯০ MB</i></small></span></a>
+          <a class="file sec" data-asset="_x64-setup.exe" href="https://github.com/zakariabinsaifullah/barakah-store/releases/download/v0.7.1/Barakah.Store_0.7.1_x64-setup.exe"><svg class="icon"><use href="#i-download"/></svg><span><b>ছোট ইনস্টলার</b><small>ইন্টারনেট লাগতে পারে · <i data-size>৭ MB</i></small></span></a>
+        </div>
+      </div>
+      <div class="dl reveal d1" data-os="mac">
+        <span class="badge">আপনার কম্পিউটারের জন্য</span>
+        <span class="os"><svg><use href="#o-apple"/></svg></span>
+        <h3>ম্যাক</h3>
+        <p class="req">macOS 10.15 বা নতুন · Intel ও Apple Silicon</p>
+        <div class="files">
+          <a class="file" data-asset="_universal.dmg" href="https://github.com/zakariabinsaifullah/barakah-store/releases/download/v0.7.1/Barakah.Store_0.7.1_universal.dmg"><svg class="icon"><use href="#i-download"/></svg><span><b>ম্যাক ইনস্টলার (.dmg)</b><small>সব ম্যাকে চলে · <i data-size>১২ MB</i></small></span></a>
+        </div>
+      </div>
+      <div class="dl reveal d2" data-os="linux">
+        <span class="badge">আপনার কম্পিউটারের জন্য</span>
+        <span class="os"><svg><use href="#o-linux"/></svg></span>
+        <h3>লিনাক্স</h3>
+        <p class="req">Ubuntu 22.04 বা নতুন</p>
+        <div class="files">
+          <a class="file" data-asset="_amd64.AppImage" href="https://github.com/zakariabinsaifullah/barakah-store/releases/download/v0.7.1/Barakah.Store_0.7.1_amd64.AppImage"><svg class="icon"><use href="#i-download"/></svg><span><b>AppImage</b><small>সব লিনাক্সে · <i data-size>৮১ MB</i></small></span></a>
+          <a class="file sec" data-asset="_amd64.deb" href="https://github.com/zakariabinsaifullah/barakah-store/releases/download/v0.7.1/Barakah.Store_0.7.1_amd64.deb"><svg class="icon"><use href="#i-download"/></svg><span><b>.deb প্যাকেজ</b><small>Ubuntu / Debian · <i data-size>৭ MB</i></small></span></a>
+        </div>
+      </div>
+      <div class="dl reveal d3" data-os="android">
+        <span class="badge">আপনার ফোনের জন্য</span>
+        <span class="os"><svg><use href="#o-android"/></svg></span>
+        <h3>হেল্পার অ্যাপ</h3>
+        <p class="req">অ্যান্ড্রয়েড ৮ বা নতুন · ঐচ্ছিক</p>
+        <div class="files">
+          <a class="file" data-asset="-release.apk" href="https://github.com/zakariabinsaifullah/barakah-store/releases/download/v0.7.1/barakah-helper-0.5.0-release.apk"><svg class="icon"><use href="#i-download"/></svg><span><b>হেল্পার APK</b><small>এসএমএস, স্ক্যান, ভয়েস · <i data-size>৬ MB</i></small></span></a>
+          <a class="file sec" href="/docs/android-helper/"><svg class="icon"><use href="#i-book"/></svg><span><b>ইনস্টলের নিয়ম</b><small>Play Protect আটকালে কী করবেন</small></span></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="dl-note reveal"><svg class="icon"><use href="#i-shield"/></svg><p>প্রথমবার খোলার সময় উইন্ডোজ <b>“Windows protected your PC”</b> বা ম্যাক “খোলা যাবে না” দেখাতে পারে — কারণ অ্যাপটি টাকা দিয়ে সাইন করা নয়, অ্যাপে কোনো সমস্যা নেই। উইন্ডোজে <b>More info → Run anyway</b> চাপুন। বিস্তারিত: <a href="/docs/install/">ইনস্টল গাইড</a>।</p></div>
+  </div>
+</section>
+
+<!-- ============ DOCS ============ -->
+<section class="section" id="docs">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="kicker">গাইড ও সাহায্য</span>
+      <h2>ধাপে ধাপে বাংলা গাইড</h2>
+      <p>ছবির মতো সহজ নির্দেশনা — কোথায় চাপবেন, কী দেখবেন। কারো সাহায্য ছাড়াই সেটআপ করতে পারবেন।</p>
+    </div>
+    <div class="doc-grid">
+      <a class="doc-card reveal" href="/docs/install/"><span class="ic"><svg class="icon"><use href="#i-download"/></svg></span><h3>ইনস্টল গাইড</h3><p>উইন্ডোজ, ম্যাক ও লিনাক্সে ইনস্টল, প্রথমবার খোলা আর আপডেট।</p><span class="more">পড়ুন <svg class="icon"><use href="#i-arrow"/></svg></span></a>
+      <a class="doc-card reveal d1" href="/docs/backup/"><span class="ic"><svg class="icon"><use href="#i-drive"/></svg></span><h3>ব্যাকআপ গাইড</h3><p>গুগল ড্রাইভ ও পেনড্রাইভে ব্যাকআপ, আর ব্যাকআপ থেকে ফিরিয়ে আনা।</p><span class="more">পড়ুন <svg class="icon"><use href="#i-arrow"/></svg></span></a>
+      <a class="doc-card reveal d2" href="/docs/sync/"><span class="ic"><svg class="icon"><use href="#i-refresh"/></svg></span><h3>ক্লাউড সিঙ্ক সেটআপ</h3><p>দুই কম্পিউটারে একই হিসাব — নিজের ফ্রি Firebase দিয়ে, ১৫ মিনিটে।</p><span class="more">পড়ুন <svg class="icon"><use href="#i-arrow"/></svg></span></a>
+      <a class="doc-card reveal d3" href="/docs/android-helper/"><span class="ic"><svg class="icon"><use href="#i-phone"/></svg></span><h3>হেল্পার অ্যাপ গাইড</h3><p>ফোনে ইনস্টল, কম্পিউটারের সাথে যুক্ত করা, এসএমএস ও স্ক্যান।</p><span class="more">পড়ুন <svg class="icon"><use href="#i-arrow"/></svg></span></a>
+    </div>
+    <div class="extras">
+      <div class="panel reveal">
+        <h3><svg class="icon"><use href="#i-keyboard"/></svg>কীবোর্ড শর্টকাট</h3>
+        <div class="keys">
+          <div><kbd>F2</kbd>নতুন বিক্রি</div>
+          <div><kbd>F3</kbd>পণ্য খুঁজুন</div>
+          <div><kbd>F4</kbd>কাস্টমার খুঁজুন</div>
+          <div><kbd>F9</kbd>বাকি জমা নিন</div>
+          <div><kbd>Ctrl+S</kbd>সেভ করুন</div>
+          <div><kbd>Alt+1…0</kbd>কুইক বাটন</div>
+          <div><kbd>Enter</kbd>প্রথম পণ্য কার্টে</div>
+          <div><kbd>Esc</kbd>ডায়ালগ বন্ধ</div>
+        </div>
+      </div>
+      <div class="panel reveal d1">
+        <h3><svg class="icon"><use href="#i-file"/></svg>CSV ইমপোর্ট টেমপ্লেট</h3>
+        <div class="csv">
+          <a href="/templates/products.csv" download><svg class="icon"><use href="#i-package"/></svg><span><b>পণ্যের তালিকা</b><small>products.csv — নাম, কোম্পানি, দাম, স্টক</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+          <a href="/templates/customers.csv" download><svg class="icon"><use href="#i-users"/></svg><span><b>কাস্টমারের তালিকা</b><small>customers.csv — নাম, মোবাইল, আগের বাকি</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+        </div>
+        <p style="margin-top:12px;color:var(--muted);font-size:.92rem">Excel-এ পূরণ করে CSV হিসেবে সেভ করুন, তারপর অ্যাপে <b>সেটিংস → ইমপোর্ট</b>।</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="section" id="faq" style="background:var(--sand)">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="kicker">প্রশ্নোত্তর</span>
+      <h2>যা জানতে চান</h2>
+    </div>
+    <div class="faq">
+      <details class="reveal" open><summary>সত্যিই কি পুরোপুরি ফ্রি?</summary><div class="a">হ্যাঁ। কোনো মাসিক বা বাৎসরিক চার্জ নেই, বিজ্ঞাপন নেই, কোনো পেইড সার্ভিস লাগে না। দুই কম্পিউটারে সিঙ্ক করতে চাইলে গুগলের ফ্রি Firebase আপনার নিজের অ্যাকাউন্টে ব্যবহার হয়।</div></details>
+      <details class="reveal"><summary>ইন্টারনেট কি লাগবে?</summary><div class="a">না। ইনস্টল থেকে শুরু করে প্রতিদিনের বিক্রি, স্টক, বাকি, রিপোর্ট — সব ইন্টারনেট ছাড়া চলে। ইন্টারনেট থাকলে শুধু নতুন সংস্করণ খোঁজে, গুগল ড্রাইভে ব্যাকআপ ওঠে আর (চালু করলে) সিঙ্ক হয়।</div></details>
+      <details class="reveal"><summary>আমার হিসাব কোথায় থাকে? অন্য কেউ দেখতে পারবে?</summary><div class="a">সব হিসাব আপনার কম্পিউটারে <code>barakahstore.db</code> নামের একটি ফাইলে থাকে। অ্যাপ কোনো তথ্য আমাদের বা অন্য কারো কাছে পাঠায় না — কোনো টেলিমেট্রি বা অ্যানালিটিক্স নেই। চাইলে পিন দিয়ে অ্যাপ লক রাখতে পারেন।</div></details>
+      <details class="reveal"><summary>পুরনো বা কম দামি কম্পিউটারে চলবে?</summary><div class="a">হ্যাঁ। অ্যাপটি ৪ GB RAM আর 1366×768 স্ক্রিনের কম্পিউটারের কথা ভেবেই বানানো। উইন্ডোজ ১০ (64-bit) বা নতুন হলেই চলবে।</div></details>
+      <details class="reveal"><summary>শুধু ওষুধের দোকানের জন্য?</summary><div class="a">না। মেডিসিন আর ভ্যারাইটিজ — দুটো আলাদা মেনু। মুদি, কসমেটিকস, ওজনে বিক্রির মাল (ডাল, চাল, তেল), বিকাশ-নগদ এজেন্ট আর ফ্লেক্সিলোড — সব একসাথে চালানো যায়।</div></details>
+      <details class="reveal"><summary>ভুল করে বিক্রি সেভ হয়ে গেলে?</summary><div class="a">বিক্রির লিস্ট থেকে সেটি বাতিল করুন। স্টক আর কাস্টমারের বাকি নিজে থেকেই ঠিক হয়ে যায়, আর কী বাতিল হলো তার রেকর্ডও থেকে যায় — হিসাবে কোনো গোপন পরিবর্তন সম্ভব নয়।</div></details>
+      <details class="reveal"><summary>আগের পণ্যের তালিকা Excel-এ আছে, আবার টাইপ করতে হবে?</summary><div class="a">না। উপরের CSV টেমপ্লেট নামিয়ে আপনার তালিকা বসান, তারপর অ্যাপে <b>সেটিংস → ইমপোর্ট</b> থেকে একবারে সব পণ্য ও কাস্টমার তুলে নিন।</div></details>
+      <details class="reveal"><summary>উইন্ডোজ “Windows protected your PC” দেখাচ্ছে কেন?</summary><div class="a">অ্যাপটি টাকা দিয়ে কোড-সাইন করা নয়, তাই প্রথমবার উইন্ডোজ সাবধান করে। <b>More info</b> চেপে <b>Run anyway</b> চাপুন। এটি শুধু একবারই করতে হয়।</div></details>
+      <details class="reveal"><summary>আইফোনে হেল্পার অ্যাপ আছে?</summary><div class="a">না, হেল্পার অ্যাপ শুধু অ্যান্ড্রয়েডের জন্য (এসএমএস পড়ার সুবিধা আইফোনে নেই)। মূল অ্যাপ কম্পিউটারে চলে, হেল্পার ছাড়াও পুরোপুরি কাজ করে।</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="cta">
+  <div class="wrap">
+    <div class="cta-box reveal">
+      <h2>আজই খাতা থেকে কম্পিউটারে আসুন</h2>
+      <p>ফ্রি, বাংলায়, ইন্টারনেট ছাড়াই। আপনার দোকানের হিসাব থাকুক গোছানো আর নিরাপদ।</p>
+      <div class="hero-cta">
+        <a class="btn btn-gold" href="#download"><svg class="icon"><use href="#i-download"/></svg>ডাউনলোড করুন</a>
+        <a class="btn btn-ghost" href="/docs/install/"><svg class="icon"><use href="#i-book"/></svg>ইনস্টল গাইড</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <a class="brand" href="/"><img src="/assets/icon.png" alt="" width="40" height="40"><span>বারাকাহ স্টোর<small>BARAKAH STORE</small></span></a>
+        <p>গ্রামের ছোট ওষুধ ও ভ্যারাইটিজ দোকানের জন্য অফলাইন হিসাবের সফটওয়্যার।</p>
+        <p class="bismillah" style="margin-top:14px">বিসমিল্লাহির রাহমানির রাহিম</p>
+      </div>
+      <div><h4>অ্যাপ</h4><ul><li><a href="#features">ফিচার</a></li><li><a href="#selling">দ্রুত বিক্রি</a></li><li><a href="#mobile">বিকাশ ও রিচার্জ</a></li><li><a href="#helper">হেল্পার অ্যাপ</a></li></ul></div>
+      <div><h4>গাইড</h4><ul><li><a href="/docs/install/">ইনস্টল</a></li><li><a href="/docs/backup/">ব্যাকআপ</a></li><li><a href="/docs/sync/">ক্লাউড সিঙ্ক</a></li><li><a href="/docs/android-helper/">হেল্পার অ্যাপ</a></li></ul></div>
+      <div><h4>ডাউনলোড</h4><ul><li><a href="#download">উইন্ডোজ</a></li><li><a href="#download">ম্যাক</a></li><li><a href="#download">লিনাক্স</a></li><li><a href="https://github.com/zakariabinsaifullah/barakah-store" target="_blank" rel="noopener">GitHub ↗</a></li></ul></div>
+    </div>
+    <div class="bottom"><span>© ২০২৬ বারাকাহ স্টোর</span><span>কোনো টেলিমেট্রি নেই · কোনো বিজ্ঞাপন নেই</span></div>
+  </div>
+</footer>
+</body>
+</html>

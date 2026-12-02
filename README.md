@@ -1,5 +1,7 @@
 # Barakah Store · বারাকাহ স্টোর
 
+**Website: [barakah-store.devzakaria.com](https://barakah-store.devzakaria.com)** — features, downloads and the Bangla guides.
+
 Offline-first desktop app for a small medicine and variety shop in Bangladesh: sales (POS),
 stock with batches and expiry, customer dues (বাকি), purchases and company payables, cash book,
 reports, automatic backups and optional two-computer sync.
@@ -14,8 +16,10 @@ Stack: Tauri 2 (Rust + SQLite) · React 18 + TypeScript · Tailwind 4 · optiona
 
 ## Install
 
-Download the installer for your computer from **[Releases](../../releases)**.
-Step-by-step guide in Bangla: [`docs/INSTALL_BN.md`](docs/INSTALL_BN.md).
+Download the installer for your computer from the **[website](https://barakah-store.devzakaria.com/#download)**
+or from **[Releases](../../releases)**.
+Step-by-step guide in Bangla: [`docs/INSTALL_BN.md`](docs/INSTALL_BN.md)
+([on the website](https://barakah-store.devzakaria.com/docs/install/)).
 
 | OS | File | Minimum |
 |---|---|---|
@@ -26,7 +30,8 @@ Step-by-step guide in Bangla: [`docs/INSTALL_BN.md`](docs/INSTALL_BN.md).
 The installers are not code-signed, so Windows SmartScreen and macOS Gatekeeper show a warning
 the first time; the guide explains how to continue.
 
-Other guides: [backup](docs/BACKUP_GUIDE_BN.md) · [sync setup](docs/FIREBASE_SETUP_BN.md).
+Other guides: [backup](docs/BACKUP_GUIDE_BN.md) · [sync setup](docs/FIREBASE_SETUP_BN.md) ·
+[Android helper](docs/ANDROID_HELPER_BN.md).
 
 ## Develop
 
@@ -73,3 +78,16 @@ Actions tab; the files are kept as workflow artifacts for 14 days.
 |---|---|---|
 | `ci.yml` | every push to `main` and every pull request | typecheck, lint, tests, web build, `cargo check`, `cargo test` |
 | `release.yml` | a `v*` tag, or by hand | installers for Windows, macOS (universal) and Linux |
+
+## Website
+
+The public site **https://barakah-store.devzakaria.com** lives in [`website/`](website/): plain
+HTML/CSS/JS with the app's own bundled Bangla fonts. `build.mjs` turns the Bangla guides in
+`docs/*_BN.md` into pages under `/docs/…`, so editing a guide and redeploying updates the site.
+Download buttons read the latest GitHub release when the page opens, so a new release needs no site change.
+
+```sh
+cd website && npm ci
+npm run build                  # → website/dist
+npx wrangler deploy            # Cloudflare (static assets, custom domain in wrangler.jsonc)
+```
